@@ -1,0 +1,16 @@
+{
+  "_note": "Seed service catalogue. unitPrice values are PLACEHOLDERS (INR per unit per month) until the real rate card is imported via Admin > Rate card > Import CSV.",
+  "services": [
+    { "id": "reddify", "name": "Reddify (Reddit growth)", "brand": "Reddify", "platform": "reddit", "unit": "threads + comments / month", "unitPrice": 600, "pricePlaceholder": true, "maxExtraUnits": 80, "isAddon": false, "active": true },
+    { "id": "scrub", "name": "Scrub (reputation & ORM)", "brand": "Scrub", "platform": "reviews", "unit": "new reviews / month", "unitPrice": 450, "pricePlaceholder": true, "maxExtraUnits": 40, "isAddon": false, "active": true },
+    { "id": "ai_listicles", "name": "AI Listicles", "brand": "O+ve", "platform": "web", "unit": "listicle mentions / month", "unitPrice": 3500, "pricePlaceholder": true, "maxExtraUnits": 10, "isAddon": false, "active": true },
+    { "id": "ai_seo", "name": "AI SEO, GEO, AEO & SXO", "brand": "O+ve", "platform": "ai_answers", "unit": "tracked AI prompts where the brand appears (of 50)", "unitPrice": 2000, "pricePlaceholder": true, "maxExtraUnits": 20, "isAddon": false, "active": true },
+    { "id": "footfall", "name": "Footfall+", "brand": "O+ve", "platform": "maps", "unit": "listing posts + new reviews / month", "unitPrice": 500, "pricePlaceholder": true, "maxExtraUnits": 40, "isAddon": false, "active": true },
+    { "id": "press", "name": "Press releases", "brand": "Add-on", "platform": "press", "unit": "placements / month", "unitPrice": 12000, "pricePlaceholder": true, "maxExtraUnits": 4, "isAddon": true, "active": true },
+    { "id": "guest_posts", "name": "Guest posts", "brand": "Add-on", "platform": "guest_posts", "unit": "posts / month", "unitPrice": 8000, "pricePlaceholder": true, "maxExtraUnits": 6, "isAddon": true, "active": true },
+    { "id": "youtube", "name": "YouTube", "brand": "Add-on", "platform": "youtube", "unit": "videos / month", "unitPrice": 9000, "pricePlaceholder": true, "maxExtraUnits": 8, "isAddon": true, "active": true },
+    { "id": "linkedin", "name": "LinkedIn", "brand": "Add-on", "platform": "linkedin", "unit": "posts / month", "unitPrice": 1500, "pricePlaceholder": true, "maxExtraUnits": 20, "isAddon": true, "active": true },
+    { "id": "x", "name": "X", "brand": "Add-on", "platform": "x", "unit": "posts / month", "unitPrice": 600, "pricePlaceholder": true, "maxExtraUnits": 40, "isAddon": true, "active": true },
+    { "id": "instagram", "name": "Instagram", "brand": "Add-on", "platform": "instagram", "unit": "posts / month", "unitPrice": 1500, "pricePlaceholder": true, "maxExtraUnits": 20, "isAddon": true, "active": true }
+  ]
+}

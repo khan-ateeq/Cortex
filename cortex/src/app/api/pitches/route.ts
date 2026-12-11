@@ -1,0 +1,25 @@
+import { z } from 'zod';
+import { route, body } from '@/server/http';
+import { HttpError, loadFor, perform } from '@/server/service';
+import { filterStateFor } from '@/core/access';
+import { evaluatePair } from '@/core/engine';
+import { newPitch } from '@/core/pitch';
+import { monthKey, uid } from '@/core/util';
+export const dynamic = 'force-dynamic';
+const In = z.object({ clientId: z.string(), serviceId: z.string() });
+export const POST = route(async (req) => {
+  const { clientId, serviceId } = In.parse(await body(req));
+  const { state } = await loadFor();
+  const client = state.clients.find((c) => c.id === clientId);
+  const svc = state.services.find((s) => s.id === serviceId);
+  if (!client || !svc) throw new HttpError(404, 'Client or service not found');
+  const now = new Date();
+  const month = monthKey(now);
+  const existing = state.pitches.find((p) => p.clientId === clientId && p.serviceId === serviceId && p.month === month);
+  if (existing) return { pitch: existing, existing: true };
+  const opp = evaluatePair(state, client, svc, month, now);
+  if (opp.gated) throw new HttpError(400, 'This service does not pass the fit gate for this client');
+  const pitch = newPitch(state, opp, now.toISOString(), uid('pi'));
+  const r = await perform({ type: 'pitch.create', pitch });
+  return { pitch, state: filterStateFor(r.state, r.user) };
+});

@@ -1,0 +1,22 @@
+{
+  "need": 0.30,
+  "signals": 0.35,
+  "readiness": 0.35,
+  "fitGate": 0.3,
+  "fitRuleShare": 0.5,
+  "needGapShare": 0.7,
+  "signalNorm": 1.5,
+  "signalWindowDays": 120,
+  "halfLifeDays": 60,
+  "declinedWindowDays": 90,
+  "insightWeights": {
+    "request": 1.0,
+    "pricing_question": 0.8,
+    "question": 0.6,
+    "problem": 0.6,
+    "considered": 0.4,
+    "declined": -0.5
+  },
+  "staleCompetitorDays": 30,
+  "staleMomDays": 60
+}
