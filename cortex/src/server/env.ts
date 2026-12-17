@@ -9,7 +9,12 @@ const modeOf = (name: string, needs: (string | undefined)[], fallback: Mode = 'm
 };
 
 export const env = {
-  databaseUrl: process.env.DATABASE_URL,
+  databaseUrl:
+    process.env.DATABASE_URL ||
+    process.env.POSTGRES_URL ||
+    process.env.POSTGRES_PRISMA_URL ||
+    process.env.POSTGRES_URL_NON_POOLING ||
+    process.env.SUPABASE_DB_URL,
   allowedDomain: process.env.ALLOWED_EMAIL_DOMAIN, // e.g. opositive.io: only these emails may sign up
   admins: (process.env.ROLE_ADMINS ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean), // approved as Admin on signup
   masterAdminEmail: (process.env.MASTER_ADMIN_EMAIL ?? 'admin@cortex.zehen.ai').trim().toLowerCase(),

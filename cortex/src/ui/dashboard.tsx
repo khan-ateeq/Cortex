@@ -1,5 +1,5 @@
 'use client';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp, slug, amName, svcName } from './app-context';
 import { Bar, Button, Card, Chip, Demo, Empty, SectionTitle, Select, Stat } from './kit';
 import type { ClientCard, Opportunity } from '../core/types';
@@ -110,6 +110,55 @@ export function MathPanel({ o }: { o: Opportunity }) {
 
 export function ConfidenceChip({ c }: { c: Opportunity['confidence'] }) {
   return <Chip tone={c === 'high' ? 'blue' : c === 'low' ? 'red' : 'grey'} title="Based on how much input is missing">{c} confidence</Chip>;
+}
+
+function VerifyChecklist({ oppKey, clientId, items }: { oppKey: string; clientId: string; items: string[] }) {
+  const { go } = useApp();
+  const storageKey = `cortex.verify.${oppKey}`;
+  const [checked, setChecked] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(storageKey);
+      if (raw) setChecked(JSON.parse(raw));
+    } catch {}
+  }, [storageKey]);
+  const toggle = (item: string) => {
+    setChecked((prev) => {
+      const next = { ...prev, [item]: !prev[item] };
+      try {
+        window.localStorage.setItem(storageKey, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+  const doneCount = items.filter((m) => checked[m]).length;
+  if (!items.length) return <p className="text-[13px] text-ink2">All key client details are verified and ready to pitch.</p>;
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-medium text-ink2">Verify before pitching ({doneCount}/{items.length} checked)</span>
+        <button className="text-xs text-blue hover:underline" onClick={() => go(`client-${slug(clientId)}`)}>Update client details →</button>
+      </div>
+      <ul className="space-y-1.5 text-[13px]">
+        {items.map((m) => {
+          const isDone = !!checked[m];
+          return (
+            <li key={m}>
+              <label className="flex items-start gap-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  className="mt-[3px] w-3.5 h-3.5 accent-[var(--blue)] cursor-pointer shrink-0"
+                  checked={isDone}
+                  onChange={() => toggle(m)}
+                />
+                <span className={isDone ? 'line-through text-ink2' : 'text-ink'}>{m}</span>
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
 }
 
 function RankMove({ card }: { card: ClientCard }) {
@@ -241,19 +290,7 @@ export function RankCard({ card }: { card: ClientCard }) {
               </ul>
             </div>
             <div>
-              <div className="text-xs font-medium text-ink2 mb-1.5">Verify before pitching</div>
-              {o.missingInfo.length ? (
-                <ul className="space-y-1.5 text-[13px]">
-                  {o.missingInfo.map((m) => (
-                    <li key={m} className="flex gap-2">
-                      <span className="mt-[3px] w-3.5 h-3.5 rounded-[3px] border border-red shrink-0" aria-hidden="true" />
-                      <span className="text-ink">{m}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-[13px] text-ink2">Nothing missing.</p>
-              )}
+              <VerifyChecklist oppKey={o.key} clientId={c.id} items={o.missingInfo} />
             </div>
           </div>
 

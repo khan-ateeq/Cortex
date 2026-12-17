@@ -20,12 +20,12 @@ LAYOUT: top bar with search, slim left nav, one content column up to 1240px.
   --hover: light-dark(#f1f3f4, #35363a);
   --blue: light-dark(#1a73e8, #8ab4f8);
   --bluebg: light-dark(#e8f0fe, #223044);
-  --green: light-dark(#137333, #81c995);
-  --greenbg: light-dark(#e6f4ea, #1e3526);
-  --amber: light-dark(#b06000, #fdd663);
-  --amberbg: light-dark(#fef7e0, #3b3019);
-  --red: light-dark(#d93025, #f28b82);
-  --redbg: light-dark(#fce8e6, #43292a);
+  --green: light-dark(#1a73e8, #8ab4f8);
+  --greenbg: light-dark(#e8f0fe, #223044);
+  --amber: light-dark(#3c4043, #dadce0);
+  --amberbg: light-dark(#edf0f3, #303438);
+  --red: light-dark(#3c4043, #dadce0);
+  --redbg: light-dark(#edf0f3, #303438);
   --track: light-dark(#e8eaed, #3c4043);
 }
 :root[data-theme='light'] { color-scheme: light; }

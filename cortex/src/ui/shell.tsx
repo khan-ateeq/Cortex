@@ -128,7 +128,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen flex flex-col">
       <header className="sticky top-0 z-30 bg-bg/95 backdrop-blur border-b border-line no-print">
-        <div className="h-[3px] w-full" style={{ background: 'linear-gradient(90deg, #1a73e8 0%, #34a853 34%, #fbbc04 68%, #ea4335 100%)' }} />
         <div className="flex items-center gap-3 px-3 sm:px-5 h-16">
           <button onClick={() => go('dashboard')} className="flex items-center gap-2 shrink-0" aria-label="Cortex home">
             <Logo />
@@ -154,11 +153,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               {n.id === 'admin' && pending > 0 && <span className="mr-4 min-w-5 h-5 px-1.5 rounded-full bg-red text-white text-[11px] grid place-items-center" aria-label={`${pending} pending approvals`}>{pending}</span>}
             </button>
           ))}
-          <div className="mt-auto px-6 py-4 text-xs text-ink2 leading-relaxed">
-            Cortex by Team Zehen
-            <br />
-            AI Forge 2.0 · Problem 2.3
-          </div>
+          <div className="mt-auto" />
         </nav>
         <main className="flex-1 min-w-0 px-4 sm:px-6 py-5 pb-24 md:pb-8 max-w-[1240px]">{children}</main>
       </div>

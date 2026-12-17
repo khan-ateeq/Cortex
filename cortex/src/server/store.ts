@@ -68,7 +68,8 @@ class PgStore implements Store {
   private db: PostgresJsDatabase;
   private ready: Promise<void> | null = null;
   constructor(url: string) {
-    const client = postgres(url, { max: 3, prepare: false });
+    const isLocal = /localhost|127\.0\.0\.1/.test(url);
+    const client = postgres(url, { max: 3, prepare: false, ssl: isLocal ? undefined : 'require' });
     this.db = drizzle(client);
   }
   private init() {

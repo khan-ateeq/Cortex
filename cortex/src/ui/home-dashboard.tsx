@@ -104,7 +104,7 @@ export function HomeDashboard() {
           sub={`Organization-wide client health, recurring retainers, AM performance, and upsell momentum · ${fmtDate(now.toISOString())}`}
           right={
             <>
-              <Button kind="primary" onClick={() => go('assistant-summary')}>Ask Cortex AI for CEO Brief</Button>
+              <Button kind="primary" onClick={() => go('assistant-summary')}>Monthly Summary</Button>
               <Button onClick={() => go('upseller')}>Open UpSeller</Button>
             </>
           }
@@ -131,8 +131,8 @@ export function HomeDashboard() {
               <p className="text-sm text-ink2">No AM data yet.</p>
             )}
           </Card>
-          <Card className="p-5 border-l-4 border-l-[var(--green)]">
-            <div className="text-xs font-medium uppercase tracking-wide text-green mb-1">AM with Most Upsells</div>
+          <Card className="p-5 border-l-4 border-l-[var(--ink2)]">
+            <div className="text-xs font-medium uppercase tracking-wide text-ink2 mb-1">AM with Most Upsells</div>
             {topUpsellAm ? (
               <>
                 <div className="text-[20px] text-ink font-medium">{topUpsellAm.am.name}</div>
@@ -159,31 +159,31 @@ export function HomeDashboard() {
             ) : (
               <ul className="space-y-2.5 text-[13px]">
                 {atRiskClients.map((c) => (
-                  <li key={c.id} className="rounded-xl bg-redbg/60 border border-red/20 p-3 flex items-start justify-between gap-3">
+                  <li key={c.id} className="rounded-xl bg-surface border border-line p-3 flex items-start justify-between gap-3">
                     <div>
                       <button className="font-medium text-ink hover:text-blue" onClick={() => go(`client-${slug(c.id)}`)}>{c.name}</button>
                       <span className="text-xs text-ink2 ml-2">({amName(state, c.amId)})</span>
                       <p className="text-xs text-ink2 mt-0.5">{c.performanceNotes || c.summary}</p>
                     </div>
-                    <Chip tone="red">{inr(clientRetainer(c, state.clientServices))}/mo</Chip>
+                    <Chip tone="grey">{inr(clientRetainer(c, state.clientServices))}/mo</Chip>
                   </li>
                 ))}
                 {underScope.slice(0, 4).map((cs) => {
                   const c = state.clients.find((x) => x.id === cs.clientId);
                   return (
-                    <li key={cs.id} className="rounded-xl bg-amberbg/60 border border-amber/20 p-3 flex items-center justify-between gap-2">
+                    <li key={cs.id} className="rounded-xl bg-surface border border-line p-3 flex items-center justify-between gap-2">
                       <div>
                         <button className="font-medium text-ink hover:text-blue" onClick={() => c && go(`client-${slug(c.id)}`)}>{c?.name}</button>
                         <span className="text-xs text-ink2 ml-2">{svcName(state, cs.serviceId)} under-delivered ({cs.deliveredMonthly}/{cs.monthlyUnits})</span>
                       </div>
-                      <Chip tone="amber">Under scope</Chip>
+                      <Chip tone="grey">Under scope</Chip>
                     </li>
                   );
                 })}
                 {openComplaints.slice(0, 3).map((comp) => {
                   const c = state.clients.find((x) => x.id === comp.clientId);
                   return (
-                    <li key={comp.id} className="text-ink2 pl-3 border-l-2 border-red">
+                    <li key={comp.id} className="text-ink2 pl-3 border-l-2 border-line">
                       <strong className="text-ink">{c?.name}</strong> ({fmtDate(comp.date)}): “{comp.quote}”
                     </li>
                   );
@@ -280,10 +280,10 @@ export function HomeDashboard() {
           </div>
           <ul className="space-y-2.5 text-[13px]">
             {atRiskClients.map((c) => (
-              <li key={`r-${c.id}`} className="rounded-xl bg-redbg/60 border border-red/20 p-3">
+              <li key={`r-${c.id}`} className="rounded-xl bg-surface border border-line p-3">
                 <div className="flex items-center justify-between gap-2">
                   <button className="font-medium text-ink hover:text-blue" onClick={() => go(`client-${slug(c.id)}`)}>Check in on {c.name}</button>
-                  <Chip tone="red">At risk</Chip>
+                  <Chip tone="grey">Needs attention</Chip>
                 </div>
                 <p className="text-xs text-ink2 mt-1">{c.performanceNotes || c.summary}</p>
               </li>
@@ -291,12 +291,12 @@ export function HomeDashboard() {
             {underScope.map((cs) => {
               const c = state.clients.find((x) => x.id === cs.clientId);
               return (
-                <li key={`u-${cs.id}`} className="rounded-xl bg-amberbg/60 border border-amber/20 p-3 flex items-center justify-between gap-2">
+                <li key={`u-${cs.id}`} className="rounded-xl bg-surface border border-line p-3 flex items-center justify-between gap-2">
                   <div>
                     <button className="font-medium text-ink hover:text-blue" onClick={() => c && go(`client-${slug(c.id)}`)}>{c?.name}</button>
                     <span className="text-xs text-ink2 block">SEP / Delivery gap: {svcName(state, cs.serviceId)} at {cs.deliveredMonthly}/{cs.monthlyUnits} units</span>
                   </div>
-                  <Chip tone="amber">Catch up</Chip>
+                  <Chip tone="grey">Catch up</Chip>
                 </li>
               );
             })}
