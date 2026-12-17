@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { useApp, slug, amName, svcName } from './app-context';
 import { Bar, Button, Card, Chip, Demo, Empty, SectionTitle, Select, Stat } from './kit';
 import type { ClientCard, Opportunity } from '../core/types';
-import { fmtDate, inr, INDUSTRY_LABEL, n2, totalRetainer, uid } from '../core/util';
+import { clientRetainer, fmtDate, inr, INDUSTRY_LABEL, n2, totalRetainer, uid } from '../core/util';
 import { newPitch } from '../core/pitch';
 import { ranksOf } from '../core/engine';
 
@@ -34,13 +34,76 @@ export function AreaBars({ o }: { o: Opportunity }) {
 }
 
 export function MathPanel({ o }: { o: Opportunity }) {
+  const pct = (v: number) => `${Math.round(v * 100)}%`;
+  const rows = [
+    {
+      title: '1. Service fit',
+      score: pct(o.areas.fit),
+      tone: o.areas.fit >= 0.6 ? 'green' as const : o.areas.fit >= 0.35 ? 'blue' as const : 'red' as const,
+      summary: o.areas.fit >= 0.7 ? 'Strong industry match with clear room to expand.' : 'Relevant for this industry and not yet saturated.',
+    },
+    {
+      title: '2. Competitor gap & need',
+      score: pct(o.areas.need),
+      tone: o.areas.need >= 0.6 ? 'blue' as const : 'grey' as const,
+      summary: o.areas.need >= 0.4 ? `Clear competitor gap or client pain point (${pct(o.areas.need)} need score).` : 'Need inferred from client notes & MOM pain points.',
+    },
+    {
+      title: '3. Buying signals',
+      score: pct(o.areas.signals),
+      tone: o.areas.signals >= 0.5 ? 'green' as const : 'grey' as const,
+      summary: o.areas.signals >= 0.4 ? 'Recent MOMs show active interest, questions, or requests.' : 'No strong recent MOM buying request logged yet.',
+    },
+    {
+      title: '4. Client readiness',
+      score: pct(o.areas.readiness),
+      tone: o.areas.readiness >= 0.6 ? 'green' as const : o.areas.readiness >= 0.4 ? 'amber' as const : 'red' as const,
+      summary: o.areas.readiness >= 0.6 ? 'Healthy delivery, relationship, and decision-maker access.' : 'Check budget, delivery health, or decision-maker before pitching.',
+    },
+  ];
   return (
-    <details className="group">
-      <summary className="text-sm text-blue font-medium inline-flex items-center gap-1 h-8">
-        <span className="group-open:hidden">Show the maths</span>
-        <span className="hidden group-open:inline">Hide the maths</span>
+    <details className="group w-full">
+      <summary className="text-sm text-blue font-medium inline-flex items-center gap-1 h-8 cursor-pointer select-none">
+        <span className="group-open:hidden">Show the math (simple)</span>
+        <span className="hidden group-open:inline">Hide the math</span>
       </summary>
-      <pre className="mt-2 rounded-lg bg-surface border border-line p-3 text-[12px] leading-relaxed whitespace-pre-wrap font-mono text-ink">{o.math.join('\n')}</pre>
+      <div className="mt-3 rounded-xl bg-surface border border-line p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-line">
+          <div className="text-xs font-medium text-ink2 uppercase tracking-wide">Simple score breakdown</div>
+          <div className="text-xs text-ink">
+            <span className="font-medium">{inr(o.expectedRevenueMonthly)}/mo</span>
+            <span className="text-ink2"> × </span>
+            <span className="font-medium">{o.opportunityScore}% chance</span>
+            <span className="text-ink2"> = </span>
+            <span className="font-medium text-blue">{inr(o.priority)} priority</span>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          {rows.map((r) => (
+            <div key={r.title} className="rounded-lg bg-raised border border-line p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-ink">{r.title}</span>
+                <Chip tone={r.tone}>{r.score}</Chip>
+              </div>
+              <p className="text-xs text-ink2 mt-1">{r.summary}</p>
+            </div>
+          ))}
+        </div>
+        {o.evidence.length > 0 && (
+          <div className="pt-1">
+            <div className="text-xs font-medium text-ink2 mb-1">Direct evidence used</div>
+            <ul className="space-y-1 text-xs text-ink list-disc pl-4">
+              {o.evidence.slice(0, 4).map((e, i) => (
+                <li key={i}>{e.text}{e.date ? ` (${fmtDate(e.date)})` : ''}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <details className="pt-1">
+          <summary className="text-[11px] text-ink2 hover:text-ink cursor-pointer">View full formula trace</summary>
+          <pre className="mt-2 rounded-lg bg-raised border border-line p-2.5 text-[11px] leading-relaxed whitespace-pre-wrap font-mono text-ink2">{o.math.join('\n')}</pre>
+        </details>
+      </div>
     </details>
   );
 }
@@ -92,21 +155,26 @@ export function RankCard({ card }: { card: ClientCard }) {
   const o = card.best;
   const c = card.client;
   const svc = o ? state.services.find((s) => s.id === o.serviceId) : null;
+  const retainer = clientRetainer(c, state.clientServices);
+  const activeServices = state.clientServices.filter((s) => s.clientId === c.id);
   return (
     <Card className="p-4 sm:p-5">
-      <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
-        <div className="text-[28px] leading-none text-ink2 num w-10 shrink-0">{card.rank}</div>
+      <div className="flex flex-wrap items-start gap-x-4 gap-y-2 pb-3 border-b border-line">
+        <div className="w-10 h-10 rounded-full bg-bluebg text-blue grid place-items-center text-base font-medium num shrink-0">#{card.rank}</div>
         <div className="flex-1 min-w-[220px]">
           <div className="flex flex-wrap items-center gap-2">
-            <button onClick={() => go(`client-${slug(c.id)}`)} className="text-[17px] text-ink hover:text-blue text-left">
+            <button onClick={() => go(`client-${slug(c.id)}`)} className="text-[17px] font-medium text-ink hover:text-blue text-left">
               {c.name}
             </button>
             {c.demo && <Demo />}
             <RankMove card={card} />
+            {c.status === 'at_risk' ? <Chip tone="red">At risk</Chip> : <Chip tone="green">Active</Chip>}
           </div>
-          <div className="text-xs text-ink2 mt-0.5">
-            {amName(state, c.amId)} · {INDUSTRY_LABEL[c.industry] ?? c.industry}
-            {c.status === 'at_risk' && <span className="text-red"> · at risk</span>}
+          <div className="text-xs text-ink2 mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5">
+            <span>{amName(state, c.amId)}</span>
+            <span>· {INDUSTRY_LABEL[c.industry] ?? c.industry}</span>
+            {retainer > 0 && <span>· Retainer <b className="text-ink font-medium">{inr(retainer)}/mo</b></span>}
+            {activeServices.length > 0 && <span>· {activeServices.map((s) => svcName(state, s.serviceId)).join(', ')}</span>}
           </div>
         </div>
         {o && (
@@ -117,10 +185,10 @@ export function RankCard({ card }: { card: ClientCard }) {
       </div>
 
       {!o ? (
-        <p className="text-sm text-ink2 mt-3 ml-14">No upsell passes the fit gate yet. Add competitors or MOMs to find one.</p>
+        <p className="text-sm text-ink2 mt-3 sm:ml-14">No upsell passes the fit gate yet. Add competitors or MOMs to find one.</p>
       ) : (
         <div className="sm:ml-14 mt-4 space-y-4">
-          <div className="rounded-lg border border-line p-3">
+          <div className="rounded-xl bg-surface/70 border border-line p-3.5">
             <div className="text-xs font-medium text-ink2 mb-1">Client summary (from the audit)</div>
             <ClientSummary clientId={c.id} />
           </div>
@@ -241,8 +309,8 @@ export function Dashboard() {
   return (
     <div>
       <SectionTitle
-        title={`Client overview & upsell ranking, ${monthLabel}`}
-        sub="Live recurring retainers, client health, and upsell priorities backed by each client's audit report."
+        title={`Client ranking, ${monthLabel}`}
+        sub="Organized client-by-client ranking with simplified scoring math, direct audit evidence, and quick pitch actions."
         right={
           <>
             {user.role !== 'AM' && (

@@ -195,10 +195,72 @@ const answersProvider: ActivityProvider = {
   },
 };
 
+/* ---------------- Gemini Web-Grounded Live Research fallback ---------------- */
+
+const geminiSearch: SearchProvider = {
+  async search(q) {
+    const llm = getLLM();
+    if (llm.demo) return mockSearch.search(q);
+    try {
+      const text = await llm.complete(
+        `Search the web for: ${q}\nReturn a JSON array of up to 6 real web results: [{"title": "...", "link": "https://...", "snippet": "..."}]. Only include real URLs found in search results.`,
+        { maxTokens: 1200, webSearch: true },
+      );
+      const match = text.match(/\[[\s\S]*\]/);
+      if (!match) return [];
+      const parsed = JSON.parse(match[0]) as { title?: string; link?: string; snippet?: string }[];
+      return parsed
+        .filter((x) => x.title && x.link && /^https:\/\//.test(x.link))
+        .map((x) => ({ title: String(x.title), link: String(x.link), snippet: String(x.snippet ?? '') }));
+    } catch {
+      return [];
+    }
+  },
+};
+
+const geminiWebProvider: ActivityProvider = {
+  name: 'Gemini Live Web Research',
+  platforms: ['reddit', 'youtube', 'reviews', 'maps', 'press', 'guest_posts', 'web'],
+  async count(e, platform) {
+    const llm = getLLM();
+    if (llm.demo) return null;
+    const fallbackUrl =
+      platform === 'reddit'
+        ? `https://www.reddit.com/search/?q=${enc(e.name)}`
+        : platform === 'youtube'
+          ? `https://www.youtube.com/results?search_query=${enc(e.name)}`
+          : `https://www.google.com/search?q=${enc(`"${e.name}" ${platform}`)}`;
+    const { value } = await cached('gemini_web', `${platform}:${e.name}`, fallbackUrl, async () => {
+      const text = await llm.complete(
+        `Using live web search, estimate the monthly activity count for the brand "${e.name}" (${e.website || e.industry}) on platform "${platform}".
+Return ONLY a JSON object: {"monthlyCount": <number >= 0>, "sourceUrl": "<best real https:// URL found>", "note": "<brief 1-sentence evidence>"}`,
+        { maxTokens: 400, webSearch: true },
+      );
+      const match = text.match(/\{[\s\S]*\}/);
+      if (!match) return { monthlyCount: 0, sourceUrl: fallbackUrl, note: 'Live web research returned no structured count' };
+      const parsed = JSON.parse(match[0]) as { monthlyCount?: number; sourceUrl?: string; note?: string };
+      return {
+        monthlyCount: Math.max(0, Math.round(Number(parsed.monthlyCount) || 0)),
+        sourceUrl: parsed.sourceUrl && /^https:\/\//.test(parsed.sourceUrl) ? parsed.sourceUrl : fallbackUrl,
+        note: parsed.note ? `${parsed.note} (via Gemini Web Search)` : 'Estimated via Gemini Live Web Search',
+      };
+    });
+    return {
+      monthlyCount: value.monthlyCount,
+      windowDays: 30,
+      sourceUrl: value.sourceUrl,
+      quality: 'estimated',
+      demo: false,
+      note: value.note,
+    };
+  },
+};
+
 /* ---------------- registry ---------------- */
 
 export function providerFor(platform: Platform): ActivityProvider | null {
-  const pick = (mode: string, live: ActivityProvider) => (mode === 'live' ? live : mockProvider);
+  const hasLiveGemini = modes.llm === 'live' && env.llmProvider === 'gemini' && !!env.geminiKey;
+  const pick = (mode: string, live: ActivityProvider) => (mode === 'live' ? live : hasLiveGemini ? geminiWebProvider : mockProvider);
   switch (platform) {
     case 'reddit':
       return pick(modes.reddit, redditProvider);
@@ -223,9 +285,12 @@ export function providerFor(platform: Platform): ActivityProvider | null {
 }
 
 export function searchFor(): SearchProvider {
-  return modes.search === 'live' ? serperSearch : mockSearch;
+  if (modes.search === 'live') return serperSearch;
+  if (modes.llm === 'live' && env.llmProvider === 'gemini' && !!env.geminiKey) return geminiSearch;
+  return mockSearch;
 }
 
 export function researchMode(): 'live' | 'mock' {
-  return [modes.reddit, modes.youtube, modes.reviews, modes.search].some((m) => m === 'live') ? 'live' : 'mock';
+  const hasLiveGemini = modes.llm === 'live' && env.llmProvider === 'gemini' && !!env.geminiKey;
+  return hasLiveGemini || [modes.reddit, modes.youtube, modes.reviews, modes.search].some((m) => m === 'live') ? 'live' : 'mock';
 }

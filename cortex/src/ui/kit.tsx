@@ -19,15 +19,17 @@ export function Button({
   return <button type={p.type ?? 'button'} className={`${base} ${size} ${k} ${className}`} {...p} />;
 }
 
-export function Chip({ tone = 'grey', children, title }: { tone?: 'grey' | 'blue' | 'red' | 'outline'; children: React.ReactNode; title?: string }) {
+export function Chip({ tone = 'grey', children, title }: { tone?: 'grey' | 'blue' | 'green' | 'amber' | 'red' | 'outline'; children: React.ReactNode; title?: string }) {
   const t = {
     grey: 'bg-surface text-ink2 border border-line',
     blue: 'bg-bluebg text-blue',
+    green: 'bg-greenbg text-green',
+    amber: 'bg-amberbg text-amber',
     red: 'bg-redbg text-red',
     outline: 'border border-line text-ink2',
   }[tone];
   return (
-    <span title={title} className={`inline-flex items-center gap-1 rounded-full px-2 h-6 text-xs font-medium whitespace-nowrap ${t}`}>
+    <span title={title} className={`inline-flex items-center gap-1 rounded-full px-2.5 h-6 text-xs font-medium whitespace-nowrap ${t}`}>
       {children}
     </span>
   );
@@ -37,7 +39,7 @@ export const Demo = () => <Chip tone="outline" title="Invented data for the demo
 
 export function Card({ children, className = '', ...p }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={`rounded-xl border border-line bg-raised ${className}`} {...p}>
+    <div className={`rounded-2xl border border-line bg-raised shadow-[0_1px_2px_rgba(60,64,67,0.06)] transition-shadow ${className}`} {...p}>
       {children}
     </div>
   );

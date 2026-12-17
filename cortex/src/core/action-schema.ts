@@ -24,6 +24,17 @@ export const TrackerMetricS = z.object({
   period: text(80).optional(),
 });
 
+export const UpsellWinS = z.object({
+  id,
+  amId: id,
+  serviceId: id,
+  serviceName: text(150).min(1),
+  monthlyValue: z.number().min(0).max(1e9),
+  unitsAdded: z.number().min(0).max(100000).optional(),
+  date,
+  note: text(500).optional(),
+});
+
 export const ClientS = z.object({
   id,
   name: text(200).min(1),
@@ -39,6 +50,7 @@ export const ClientS = z.object({
   trackerUrl: url.optional(),
   performanceNotes: text(5000).optional(),
   trackerMetrics: z.array(TrackerMetricS).max(50).optional(),
+  upsellWins: z.array(UpsellWinS).max(100).optional(),
   readiness: ReadinessS,
   links: z.array(z.object({ label: text(120), url })).max(50),
   feasibility: z.record(z.string(), unit),
@@ -52,6 +64,8 @@ const ClientServiceS = z.object({
   monthlyUnits: z.number().min(0).max(100000),
   deliveredMonthly: z.number().min(0).max(100000),
   monthlyFee: z.number().min(0).max(1e9).optional(),
+  scopeDetails: text(300).optional(),
+  upsellTarget: text(300).optional(),
   startDate: date,
   renewalDate: date.nullable(),
 });

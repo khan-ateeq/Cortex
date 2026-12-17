@@ -35,13 +35,16 @@ export function makeSeed(now: Date = new Date()): AppState {
       status: 'active',
       onboardingDate: ago(200),
       monthlyRetainer: 145000,
-      performanceNotes: 'Organic traffic up 34% MoM; AI SEO citations grew from 8 to 19; Reddify thread engagement hit 4.2% CTR.',
+      performanceNotes: 'Organic traffic up 34% MoM; AI SEO citations grew from 8 to 19; Zeddofy thread engagement hit 4.2% CTR.',
       trackerMetrics: [
         { label: 'Organic Traffic', value: '+34% MoM', period: 'Current month' },
         { label: 'AI Citations', value: '19 / mo', period: 'Current month' },
         { label: 'Leads Attributed', value: '412', period: 'Current month' },
       ],
-      summary: 'Personal finance app. Buys AI SEO and Reddify. Wants to be the app people recommend when someone asks where to start investing.',
+      upsellWins: [
+        { id: 'uw_f1', serviceId: 'reddify', serviceName: 'Zeddofy (Reddit growth)', monthlyValue: 30000, unitsAdded: 15, amId: 'am_riya', date: ago(18), note: 'Expanded Zeddofy scope from 15 to 30 threads + comments/mo after 4.2% CTR result.' },
+      ],
+      summary: 'Personal finance app. Buys AI SEO and Zeddofy. Wants to be the app people recommend when someone asks where to start investing.',
       readiness: { budget: 'yes', decisionMaker: 'yes', relationship: 'strong', deliveryPerformance: 0.85, nextDecisionDate: null },
       links: [
         { label: 'Scope of work (DEMO)', url: 'https://example.com/demo/fintrail/sow' },
@@ -129,12 +132,12 @@ export function makeSeed(now: Date = new Date()): AppState {
   ];
 
   const clientServices: ClientService[] = [
-    { id: 'cs_f1', clientId: 'cl_fintrail', serviceId: 'ai_seo', monthlyUnits: 10, deliveredMonthly: 12, monthlyFee: 85000, startDate: ago(200), renewalDate: ahead(25) },
-    { id: 'cs_f2', clientId: 'cl_fintrail', serviceId: 'reddify', monthlyUnits: 30, deliveredMonthly: 30, monthlyFee: 60000, startDate: ago(140), renewalDate: ahead(25) },
-    { id: 'cs_l1', clientId: 'cl_littlenest', serviceId: 'scrub', monthlyUnits: 20, deliveredMonthly: 18, monthlyFee: 85000, startDate: ago(120), renewalDate: ahead(140) },
-    { id: 'cs_e1', clientId: 'cl_learnleap', serviceId: 'ai_seo', monthlyUnits: 15, deliveredMonthly: 9, monthlyFee: 95000, startDate: ago(260), renewalDate: ahead(50) },
-    { id: 'cs_g1', clientId: 'cl_forgeline', serviceId: 'guest_posts', monthlyUnits: 2, deliveredMonthly: 2, monthlyFee: 60000, startDate: ago(90), renewalDate: ahead(200) },
-    { id: 'cs_c1', clientId: 'cl_carewell', serviceId: 'scrub', monthlyUnits: 25, deliveredMonthly: 25, monthlyFee: 110000, startDate: ago(180), renewalDate: ahead(95) },
+    { id: 'cs_f1', clientId: 'cl_fintrail', serviceId: 'ai_seo', monthlyUnits: 10, deliveredMonthly: 12, monthlyFee: 85000, scopeDetails: '10 AI-cited articles + schema optimization / mo', upsellTarget: 'Upselling +6 pillar pages', startDate: ago(200), renewalDate: ahead(25) },
+    { id: 'cs_f2', clientId: 'cl_fintrail', serviceId: 'reddify', monthlyUnits: 30, deliveredMonthly: 30, monthlyFee: 60000, scopeDetails: '15 Reddit threads + 15 comments / mo', upsellTarget: 'Upselling +15 threads & +15 comments / mo', startDate: ago(140), renewalDate: ahead(25) },
+    { id: 'cs_l1', clientId: 'cl_littlenest', serviceId: 'scrub', monthlyUnits: 20, deliveredMonthly: 18, monthlyFee: 85000, scopeDetails: '20 marketplace reputation & review audits / mo', upsellTarget: 'Upselling Reviews + YouTube creator package', startDate: ago(120), renewalDate: ahead(140) },
+    { id: 'cs_e1', clientId: 'cl_learnleap', serviceId: 'ai_seo', monthlyUnits: 15, deliveredMonthly: 9, monthlyFee: 95000, scopeDetails: '15 SEO articles / mo (recovery sprint active)', upsellTarget: 'Hold upsell until delivery hits 100%', startDate: ago(260), renewalDate: ahead(50) },
+    { id: 'cs_g1', clientId: 'cl_forgeline', serviceId: 'guest_posts', monthlyUnits: 2, deliveredMonthly: 2, monthlyFee: 60000, scopeDetails: '2 EU industrial trade guest posts / mo', upsellTarget: 'Upselling AI SEO for Q1 FY budget', startDate: ago(90), renewalDate: ahead(200) },
+    { id: 'cs_c1', clientId: 'cl_carewell', serviceId: 'scrub', monthlyUnits: 25, deliveredMonthly: 25, monthlyFee: 110000, scopeDetails: '25 clinic reputation responses / mo across 5 locations', upsellTarget: 'Upselling Local SEO + Reviews for 3 new branches', startDate: ago(180), renewalDate: ahead(95) },
   ];
 
   const comp = (id: string, clientId: string, name: string, status: Competitor['status'] = 'approved'): Competitor => ({

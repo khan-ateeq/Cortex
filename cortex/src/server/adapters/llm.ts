@@ -9,19 +9,28 @@ import { limit } from './cache';
 export interface LLMProvider {
   name: string;
   demo: boolean;
-  complete(prompt: string, opts?: { json?: boolean; maxTokens?: number }): Promise<string>;
+  complete(prompt: string, opts?: { json?: boolean; maxTokens?: number; webSearch?: boolean }): Promise<string>;
 }
 
 class GeminiLLM implements LLMProvider {
   name = `Gemini (${env.geminiModel})`;
   demo = false;
   private ai = new GoogleGenAI({ apiKey: env.geminiKey! });
-  async complete(prompt: string, opts: { json?: boolean; maxTokens?: number } = {}) {
+  async complete(prompt: string, opts: { json?: boolean; maxTokens?: number; webSearch?: boolean } = {}) {
     await limit('gemini', 1000);
+    const config: Record<string, unknown> = {
+      temperature: 0.2,
+      maxOutputTokens: opts.maxTokens ?? 2048,
+    };
+    if (opts.webSearch) {
+      config.tools = [{ googleSearch: {} }];
+    } else if (opts.json) {
+      config.responseMimeType = 'application/json';
+    }
     const r = await this.ai.models.generateContent({
       model: env.geminiModel,
       contents: prompt,
-      config: { temperature: 0.2, maxOutputTokens: opts.maxTokens ?? 2048, responseMimeType: opts.json ? 'application/json' : 'text/plain' },
+      config,
     });
     return r.text ?? '';
   }

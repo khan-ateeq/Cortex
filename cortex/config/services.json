@@ -1,8 +1,9 @@
 {
   "_note": "Seed service catalogue. unitPrice values are PLACEHOLDERS (INR per unit per month) until the real rate card is imported via Admin > Rate card > Import CSV.",
   "services": [
-    { "id": "reddify", "name": "Reddify (Reddit growth)", "brand": "Reddify", "platform": "reddit", "unit": "threads + comments / month", "unitPrice": 600, "pricePlaceholder": true, "maxExtraUnits": 80, "isAddon": false, "active": true },
+    { "id": "reddify", "name": "Zeddofy (Reddit growth)", "brand": "Zeddofy", "platform": "reddit", "unit": "threads + comments / month", "unitPrice": 600, "pricePlaceholder": true, "maxExtraUnits": 80, "isAddon": false, "active": true },
     { "id": "scrub", "name": "Scrub (reputation & ORM)", "brand": "Scrub", "platform": "reviews", "unit": "new reviews / month", "unitPrice": 450, "pricePlaceholder": true, "maxExtraUnits": 40, "isAddon": false, "active": true },
+    { "id": "reviews", "name": "Reviews", "brand": "Add-on", "platform": "reviews", "unit": "verified reviews / month", "unitPrice": 400, "pricePlaceholder": true, "maxExtraUnits": 50, "isAddon": true, "active": true },
     { "id": "ai_listicles", "name": "AI Listicles", "brand": "O+ve", "platform": "web", "unit": "listicle mentions / month", "unitPrice": 3500, "pricePlaceholder": true, "maxExtraUnits": 10, "isAddon": false, "active": true },
     { "id": "ai_seo", "name": "AI SEO, GEO, AEO & SXO", "brand": "O+ve", "platform": "ai_answers", "unit": "tracked AI prompts where the brand appears (of 50)", "unitPrice": 2000, "pricePlaceholder": true, "maxExtraUnits": 20, "isAddon": false, "active": true },
     { "id": "footfall", "name": "Footfall+", "brand": "O+ve", "platform": "maps", "unit": "listing posts + new reviews / month", "unitPrice": 500, "pricePlaceholder": true, "maxExtraUnits": 40, "isAddon": false, "active": true },

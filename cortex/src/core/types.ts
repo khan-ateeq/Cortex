@@ -71,6 +71,17 @@ export interface TrackerMetric {
   period?: string;
 }
 
+export interface UpsellWin {
+  id: string;
+  amId: string;
+  serviceId: string;
+  serviceName: string;
+  monthlyValue: number; // INR/mo added
+  unitsAdded?: number;
+  date: string; // ISO date
+  note?: string;
+}
+
 export interface Client {
   id: string;
   name: string;
@@ -86,6 +97,7 @@ export interface Client {
   trackerUrl?: string; // linked Excel / Google Sheet tracker URL
   performanceNotes?: string; // performance insights summary (manual or from tracker)
   trackerMetrics?: TrackerMetric[]; // key metrics imported from Excel/CSV tracker
+  upsellWins?: UpsellWin[]; // closed upsells recorded for AM performance tracking
   readiness: Readiness;
   links: { label: string; url: string }[];
   feasibility: Record<string, number>; // serviceId -> 0..1, default 1
@@ -99,6 +111,8 @@ export interface ClientService {
   monthlyUnits: number; // contracted units per month
   deliveredMonthly: number; // activity delivered by us per month, same unit
   monthlyFee?: number; // current monthly retainer/charge in INR for this service
+  scopeDetails?: string; // e.g. "15 Reddit threads + 15 comments / month"
+  upsellTarget?: string; // e.g. "Upselling +20 threads & comments"
   startDate: string;
   renewalDate: string | null;
 }

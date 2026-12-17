@@ -3,6 +3,8 @@ import React, { useEffect, useState } from 'react';
 import { AppProvider, needsAuth, useApp, type Backend, type LoadResult } from './app-context';
 import { Shell } from './shell';
 import { Dashboard } from './dashboard';
+import { HomeDashboard } from './home-dashboard';
+import { UpSellerPage } from './upseller';
 import { ClientPage, ClientsList } from './client';
 import { CompetitorReview } from './research';
 import { PitchEditor, PitchesList } from './pitch';
@@ -22,6 +24,10 @@ function Routes() {
   switch (route) {
     case 'clients':
       return <ClientsList />;
+    case 'ranking':
+      return <Dashboard />;
+    case 'upseller':
+      return <UpSellerPage />;
     case 'research':
       return <CompetitorReview />;
     case 'pitches':
@@ -31,7 +37,7 @@ function Routes() {
     case 'admin':
       return <Admin />;
     default:
-      return <Dashboard />;
+      return <HomeDashboard />;
   }
 }
 

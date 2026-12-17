@@ -11,15 +11,19 @@ LAYOUT: top bar with search, slim left nav, one content column up to 1240px.
 
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#ffffff, #1f1f1f);
-  --surface: light-dark(#f8f9fa, #28292c);
-  --raised: light-dark(#ffffff, #2d2e31);
-  --ink: light-dark(#202124, #e8eaed);
+  --bg: light-dark(#ffffff, #1b1c1e);
+  --surface: light-dark(#f8f9fa, #242629);
+  --raised: light-dark(#ffffff, #2b2d30);
+  --ink: light-dark(#1f1f1f, #e8eaed);
   --ink2: light-dark(#5f6368, #9aa0a6);
-  --line: light-dark(#dadce0, #3c4043);
+  --line: light-dark(#e0e3e7, #3c4043);
   --hover: light-dark(#f1f3f4, #35363a);
   --blue: light-dark(#1a73e8, #8ab4f8);
-  --bluebg: light-dark(#e8f0fe, #243245);
+  --bluebg: light-dark(#e8f0fe, #223044);
+  --green: light-dark(#137333, #81c995);
+  --greenbg: light-dark(#e6f4ea, #1e3526);
+  --amber: light-dark(#b06000, #fdd663);
+  --amberbg: light-dark(#fef7e0, #3b3019);
   --red: light-dark(#d93025, #f28b82);
   --redbg: light-dark(#fce8e6, #43292a);
   --track: light-dark(#e8eaed, #3c4043);
@@ -37,10 +41,14 @@ LAYOUT: top bar with search, slim left nav, one content column up to 1240px.
   --color-hover: var(--hover);
   --color-blue: var(--blue);
   --color-bluebg: var(--bluebg);
+  --color-green: var(--green);
+  --color-greenbg: var(--greenbg);
+  --color-amber: var(--amber);
+  --color-amberbg: var(--amberbg);
   --color-red: var(--red);
   --color-redbg: var(--redbg);
   --color-track: var(--track);
-  --font-sans: Roboto, "Google Sans", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  --font-sans: "Google Sans", Roboto, "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
   --font-mono: "Roboto Mono", ui-monospace, Menlo, monospace;
 }
 

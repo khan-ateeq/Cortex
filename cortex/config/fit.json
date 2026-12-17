@@ -1,8 +1,8 @@
 {
   "_note": "Rule score (0 to 1) for how well each service fits an industry. Editable in Admin > Fit matrix. Unknown industries use 0.5.",
-  "finance":      { "reddify": 0.9, "scrub": 0.8, "ai_listicles": 0.8, "ai_seo": 0.9, "footfall": 0.2, "press": 0.7, "guest_posts": 0.6, "youtube": 0.6, "linkedin": 0.7, "x": 0.6, "instagram": 0.4 },
-  "baby_products":{ "reddify": 0.7, "scrub": 0.9, "ai_listicles": 0.8, "ai_seo": 0.7, "footfall": 0.4, "press": 0.4, "guest_posts": 0.5, "youtube": 0.9, "linkedin": 0.2, "x": 0.3, "instagram": 0.9 },
-  "edtech":       { "reddify": 0.9, "scrub": 0.8, "ai_listicles": 0.8, "ai_seo": 0.9, "footfall": 0.3, "press": 0.5, "guest_posts": 0.6, "youtube": 0.9, "linkedin": 0.6, "x": 0.4, "instagram": 0.6 },
-  "industrial":   { "reddify": 0.4, "scrub": 0.4, "ai_listicles": 0.6, "ai_seo": 0.8, "footfall": 0.1, "press": 0.8, "guest_posts": 0.8, "youtube": 0.5, "linkedin": 0.9, "x": 0.3, "instagram": 0.2 },
-  "health":       { "reddify": 0.6, "scrub": 0.9, "ai_listicles": 0.6, "ai_seo": 0.8, "footfall": 0.9, "press": 0.5, "guest_posts": 0.5, "youtube": 0.7, "linkedin": 0.4, "x": 0.3, "instagram": 0.7 }
+  "finance":      { "reddify": 0.9, "scrub": 0.8, "reviews": 0.8, "ai_listicles": 0.8, "ai_seo": 0.9, "footfall": 0.2, "press": 0.7, "guest_posts": 0.6, "youtube": 0.6, "linkedin": 0.7, "x": 0.6, "instagram": 0.4 },
+  "baby_products":{ "reddify": 0.7, "scrub": 0.9, "reviews": 0.9, "ai_listicles": 0.8, "ai_seo": 0.7, "footfall": 0.4, "press": 0.4, "guest_posts": 0.5, "youtube": 0.9, "linkedin": 0.2, "x": 0.3, "instagram": 0.9 },
+  "edtech":       { "reddify": 0.9, "scrub": 0.8, "reviews": 0.85, "ai_listicles": 0.8, "ai_seo": 0.9, "footfall": 0.3, "press": 0.5, "guest_posts": 0.6, "youtube": 0.9, "linkedin": 0.6, "x": 0.4, "instagram": 0.6 },
+  "industrial":   { "reddify": 0.4, "scrub": 0.4, "reviews": 0.4, "ai_listicles": 0.6, "ai_seo": 0.8, "footfall": 0.1, "press": 0.8, "guest_posts": 0.8, "youtube": 0.5, "linkedin": 0.9, "x": 0.3, "instagram": 0.2 },
+  "health":       { "reddify": 0.6, "scrub": 0.9, "reviews": 0.95, "ai_listicles": 0.6, "ai_seo": 0.8, "footfall": 0.9, "press": 0.5, "guest_posts": 0.5, "youtube": 0.7, "linkedin": 0.4, "x": 0.3, "instagram": 0.7 }
 }

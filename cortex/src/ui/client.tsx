@@ -11,8 +11,10 @@ import { computeGap } from '../core/engine';
 import { clientRetainer, fmtDate, inr, INDUSTRY_LABEL, isoDate, n2, PLATFORM_LABEL, round, totalRetainer, uid } from '../core/util';
 
 export function ClientsList() {
-  const { state, cards, go, user, dispatch, research, researching } = useApp();
+  const { state, cards, go, user, dispatch, can, research, researching } = useApp();
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<Client | null>(null);
+  const [upsellClient, setUpsellClient] = useState<Client | null>(null);
   const rankOf = new Map(cards.map((c) => [c.client.id, c]));
   const mayAdd = user.role === 'Admin' || user.role === 'Lead' || user.role === 'BD' || (user.role === 'AM' && !!user.amId);
   const hours = state.clients.reduce((s, c) => s + (c.hoursPerMonth || 0), 0);
@@ -27,26 +29,32 @@ export function ClientsList() {
       {state.clients.length === 0 ? (
         <Empty title="No clients yet" body="Add your first client, or ask your Lead to assign clients to you." />
       ) : (
-        <Table head={['Client', 'AM', 'Country', 'Retainer / mo', 'Hours / mo', 'Status', 'Services', 'Last MOM', 'Rank', 'Best upsell']}>
+        <Table head={['Client', 'AM', 'Retainer / mo', 'Status', 'Services', 'Rank', 'Best upsell', 'Actions']}>
           {state.clients.map((c) => {
             const card = rankOf.get(c.id);
             const ret = clientRetainer(c, state.clientServices);
-            const last = state.moms.filter((m) => m.clientId === c.id).sort((a, b) => b.date.localeCompare(a.date))[0];
+            const wins = c.upsellWins?.length ?? 0;
+            const editable = can({ type: 'client.update', clientId: c.id, patch: {} });
             return (
               <tr key={c.id} className="hover:bg-hover cursor-pointer" onClick={() => go(`client-${slug(c.id)}`)}>
                 <td className="text-ink">
-                  <span className="mr-2">{c.name}</span>
-                  {c.demo && <Demo />}
+                  <div className="font-medium">{c.name} {c.demo && <Demo />}</div>
+                  <div className="text-[11px] text-ink2">{c.country || '–'} · {c.hoursPerMonth || 0} h/mo{wins > 0 ? ` · ${wins} upsell won` : ''}</div>
                 </td>
                 <td className="text-ink2 whitespace-nowrap">{amName(state, c.amId)}</td>
-                <td className="text-ink2 whitespace-nowrap">{c.country || '–'}</td>
-                <td className="num text-ink whitespace-nowrap">{ret > 0 ? inr(ret) : '–'}</td>
-                <td className="num">{c.hoursPerMonth || 0} h</td>
-                <td>{researching[c.id] ? <Chip tone="blue">Researching…</Chip> : c.status === 'at_risk' ? <Chip tone="red">At risk</Chip> : <Chip>{c.status}</Chip>}</td>
-                <td className="text-ink2">{state.clientServices.filter((s) => s.clientId === c.id).map((s) => svcName(state, s.serviceId)).join(', ') || '–'}</td>
-                <td className="text-ink2 whitespace-nowrap">{last ? fmtDate(last.date) : 'none'}</td>
-                <td className="num text-ink">{card?.best ? card.rank : '–'}</td>
+                <td className="num text-ink whitespace-nowrap font-medium">{ret > 0 ? inr(ret) : '–'}</td>
+                <td>{researching[c.id] ? <Chip tone="blue">Researching…</Chip> : c.status === 'at_risk' ? <Chip tone="red">At risk</Chip> : <Chip tone="green">{c.status}</Chip>}</td>
+                <td className="text-ink2 max-w-[220px] truncate">{state.clientServices.filter((s) => s.clientId === c.id).map((s) => svcName(state, s.serviceId)).join(', ') || '–'}</td>
+                <td className="num text-ink">{card?.best ? `#${card.rank}` : '–'}</td>
                 <td className="text-ink whitespace-nowrap">{card?.best ? `${svcName(state, card.best.serviceId)} · ${card.best.opportunityScore}` : '–'}</td>
+                <td className="whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                  {editable && (
+                    <div className="flex items-center gap-1">
+                      <Button small kind="ghost" onClick={() => setEditing(c)}>Edit</Button>
+                      <Button small onClick={() => setUpsellClient(c)}>Upsell done</Button>
+                    </div>
+                  )}
+                </td>
               </tr>
             );
           })}
@@ -63,7 +71,207 @@ export function ClientsList() {
           research(c.id);
         }}
       />
+      <EditClientDialog client={editing} onClose={() => setEditing(null)} />
+      <UpsellDoneDialog client={upsellClient} onClose={() => setUpsellClient(null)} />
     </div>
+  );
+}
+
+export function EditClientDialog({ client, onClose }: { client: Client | null; onClose: () => void }) {
+  const { state, dispatch, toast } = useApp();
+  const ams = state.ams.filter((a) => a.role === 'AM' || a.role === 'Lead');
+  const [f, setF] = useState({
+    name: '',
+    website: '',
+    country: '',
+    industry: 'finance',
+    onboardingDate: '',
+    hours: '8',
+    retainer: '',
+    trackerUrl: '',
+    status: 'active' as Client['status'],
+    amId: '',
+    summary: '',
+  });
+  useEffect(() => {
+    if (client) {
+      setF({
+        name: client.name,
+        website: client.website,
+        country: client.country,
+        industry: client.industry,
+        onboardingDate: client.onboardingDate ?? '',
+        hours: String(client.hoursPerMonth ?? 0),
+        retainer: String(client.monthlyRetainer ?? ''),
+        trackerUrl: client.trackerUrl ?? '',
+        status: client.status,
+        amId: client.amId,
+        summary: client.summary,
+      });
+    }
+  }, [client]);
+  const ok = !!client && f.name.trim().length > 0 && (!f.website || /^https:\/\//.test(f.website)) && (!f.trackerUrl || /^https:\/\//.test(f.trackerUrl));
+  const save = async () => {
+    if (!client || !ok) return;
+    const done = await dispatch({
+      type: 'client.update',
+      clientId: client.id,
+      patch: {
+        name: f.name.trim(),
+        website: f.website.trim(),
+        country: f.country.trim(),
+        industry: f.industry,
+        onboardingDate: f.onboardingDate || null,
+        hoursPerMonth: Math.max(0, Number(f.hours) || 0),
+        monthlyRetainer: Math.max(0, Number(f.retainer) || 0),
+        trackerUrl: f.trackerUrl.trim(),
+        status: f.status,
+        amId: f.amId || client.amId,
+        summary: f.summary.trim(),
+      },
+    });
+    if (done) {
+      toast(`Updated ${f.name.trim()}`);
+      onClose();
+    }
+  };
+  return (
+    <Dialog
+      open={!!client}
+      title={client ? `Edit client · ${client.name}` : 'Edit client'}
+      onClose={onClose}
+      footer={
+        <>
+          <Button kind="ghost" onClick={onClose}>Cancel</Button>
+          <Button kind="primary" disabled={!ok} onClick={save}>Save changes</Button>
+        </>
+      }
+    >
+      <Field label="Client name"><input className={inputCls} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Website"><input className={inputCls} placeholder="https://" value={f.website} onChange={(e) => setF({ ...f, website: e.target.value })} /></Field>
+        <Field label="Country">
+          <input className={inputCls} list="cortex-countries-edit" value={f.country} onChange={(e) => setF({ ...f, country: e.target.value })} />
+          <datalist id="cortex-countries-edit">{COUNTRIES.map((c) => <option key={c} value={c} />)}</datalist>
+        </Field>
+        <Field label="Industry">
+          <Select value={f.industry} options={Object.keys(state.config.fitMatrix).map((k) => ({ value: k, label: INDUSTRY_LABEL[k] ?? k }))} onChange={(v) => setF({ ...f, industry: v })} />
+        </Field>
+        <Field label="Status">
+          <Select value={f.status} options={[{ value: 'active', label: 'Active' }, { value: 'at_risk', label: 'At risk' }, { value: 'paused', label: 'Paused' }]} onChange={(v) => setF({ ...f, status: v as Client['status'] })} />
+        </Field>
+        <Field label="Onboarding date"><input type="date" className={inputCls} value={f.onboardingDate} onChange={(e) => setF({ ...f, onboardingDate: e.target.value })} /></Field>
+        <Field label="Account manager">
+          <Select value={f.amId} options={ams.map((a) => ({ value: a.id, label: `${a.name} (${a.role})` }))} onChange={(v) => setF({ ...f, amId: v })} />
+        </Field>
+        <Field label="AM hours / month"><input type="number" min={0} step={0.5} className={inputCls} value={f.hours} onChange={(e) => setF({ ...f, hours: e.target.value })} /></Field>
+        <Field label="Base monthly retainer (₹)"><input type="number" min={0} step={1000} className={inputCls} value={f.retainer} onChange={(e) => setF({ ...f, retainer: e.target.value })} /></Field>
+      </div>
+      <Field label="Tracker URL (Excel / Sheet)"><input className={inputCls} placeholder="https://" value={f.trackerUrl} onChange={(e) => setF({ ...f, trackerUrl: e.target.value })} /></Field>
+      <Field label="About the client"><textarea className={areaCls} rows={3} value={f.summary} onChange={(e) => setF({ ...f, summary: e.target.value })} /></Field>
+    </Dialog>
+  );
+}
+
+export function UpsellDoneDialog({ client, onClose }: { client: Client | null; onClose: () => void }) {
+  const { state, dispatch, toast, now } = useApp();
+  const activeServices = state.services.filter((s) => s.active);
+  const [serviceId, setServiceId] = useState(activeServices[0]?.id ?? 'ai_seo');
+  const [monthlyValue, setMonthlyValue] = useState('35000');
+  const [unitsAdded, setUnitsAdded] = useState('5');
+  const [scopeDetails, setScopeDetails] = useState('');
+  const [note, setNote] = useState('');
+  useEffect(() => {
+    if (client) {
+      setServiceId(activeServices[0]?.id ?? 'ai_seo');
+      setMonthlyValue('35000');
+      setUnitsAdded('5');
+      setScopeDetails('');
+      setNote('');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [client?.id]);
+  const save = async () => {
+    if (!client) return;
+    const val = Math.max(0, Number(monthlyValue) || 0);
+    const units = Math.max(0, Number(unitsAdded) || 0);
+    const win = {
+      id: uid('uw'),
+      serviceId,
+      serviceName: svcName(state, serviceId),
+      monthlyValue: val,
+      unitsAdded: units,
+      amId: client.amId,
+      date: isoDate(now),
+      note: note.trim() || `Upsold ${svcName(state, serviceId)} (+${units} units)`,
+    };
+    const ok = await dispatch({
+      type: 'client.update',
+      clientId: client.id,
+      patch: { upsellWins: [...(client.upsellWins ?? []), win] },
+    });
+    if (!ok) return;
+    const existing = state.clientServices.find((cs) => cs.clientId === client.id && cs.serviceId === serviceId);
+    if (existing) {
+      await dispatch({
+        type: 'clientService.upsert',
+        cs: {
+          ...existing,
+          monthlyUnits: existing.monthlyUnits + units,
+          monthlyFee: (existing.monthlyFee ?? 0) + val,
+          scopeDetails: scopeDetails.trim() || existing.scopeDetails,
+        },
+      });
+    } else {
+      await dispatch({
+        type: 'clientService.upsert',
+        cs: {
+          id: uid('cs'),
+          clientId: client.id,
+          serviceId,
+          monthlyUnits: Math.max(1, units),
+          deliveredMonthly: Math.max(1, units),
+          monthlyFee: val,
+          scopeDetails: scopeDetails.trim() || undefined,
+          startDate: isoDate(now),
+          renewalDate: null,
+        },
+      });
+    }
+    toast(`Upsell logged (+${inr(val)}/mo) and credited to ${amName(state, client.amId)}.`);
+    onClose();
+  };
+  return (
+    <Dialog
+      open={!!client}
+      title={client ? `Log upsell done · ${client.name}` : 'Log upsell done'}
+      onClose={onClose}
+      footer={
+        <>
+          <Button kind="ghost" onClick={onClose}>Cancel</Button>
+          <Button kind="primary" onClick={save}>Confirm upsell & credit AM</Button>
+        </>
+      }
+    >
+      {client && (
+        <>
+          <p className="text-xs text-ink2">Records this upsell in <b>{amName(state, client.amId)}</b>&apos;s performance metrics and updates the client&apos;s active services and monthly retainer.</p>
+          <Field label="Service upsold">
+            <Select value={serviceId} options={activeServices.map((s) => ({ value: s.id, label: s.name }))} onChange={setServiceId} />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Added monthly value (₹)"><input type="number" min={0} step={1000} className={inputCls} value={monthlyValue} onChange={(e) => setMonthlyValue(e.target.value)} /></Field>
+            <Field label="Units added / month"><input type="number" min={0} className={inputCls} value={unitsAdded} onChange={(e) => setUnitsAdded(e.target.value)} /></Field>
+          </div>
+          <Field label="Updated scope details (optional)">
+            <input className={inputCls} placeholder="e.g. 25 Reddit threads + 25 comments / mo" value={scopeDetails} onChange={(e) => setScopeDetails(e.target.value)} />
+          </Field>
+          <Field label="What was upsold (note)">
+            <textarea className={areaCls} rows={2} placeholder="e.g. Client approved Zeddofy expansion after Q1 review" value={note} onChange={(e) => setNote(e.target.value)} />
+          </Field>
+        </>
+      )}
+    </Dialog>
   );
 }
 
@@ -85,7 +293,7 @@ function AddClient({ open, onClose, onSave }: { open: boolean; onClose: () => vo
     summary: '',
   });
   const [f, setF] = useState(defaultForm);
-  const [svc, setSvc] = useState<Record<string, { units: string; fee: string }>>({});
+  const [svc, setSvc] = useState<Record<string, { units: string; fee: string; scope: string; upsell: string }>>({});
 
   useEffect(() => {
     if (open) {
@@ -140,6 +348,8 @@ function AddClient({ open, onClose, onSave }: { open: boolean; onClose: () => vo
                   monthlyUnits: Math.max(0, Number(vals.units) || 0),
                   deliveredMonthly: Math.max(0, Number(vals.units) || 0),
                   monthlyFee: Math.max(0, Number(vals.fee) || 0),
+                  scopeDetails: vals.scope.trim() || undefined,
+                  upsellTarget: vals.upsell.trim() || undefined,
                   startDate,
                   renewalDate: null,
                 })),
@@ -175,28 +385,46 @@ function AddClient({ open, onClose, onSave }: { open: boolean; onClose: () => vo
           <Select value={f.amId} options={ams.map((a) => ({ value: a.id, label: `${a.name} (${a.role})` }))} onChange={(v) => setF({ ...f, amId: v })} />
         </Field>
       )}
-      <Field label="Services the client takes today (select multiple · units & monthly charge ₹)">
-        <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1 border border-line rounded-lg p-2.5 bg-surface">
+      <Field label="Services the client takes today (select multiple · scope, units, charge & upsell target)">
+        <div className="space-y-2 max-h-60 overflow-y-auto pr-1 border border-line rounded-lg p-2.5 bg-surface">
           {state.services.filter((s) => s.active).map((s) => (
-            <div key={s.id} className="flex flex-wrap items-center gap-2 text-[13px]">
-              <label className="flex items-center gap-2 flex-1 min-w-[150px] cursor-pointer">
-                <input
-                  type="checkbox"
-                  className="w-4 h-4 accent-[var(--blue)]"
-                  checked={s.id in svc}
-                  onChange={(e) => {
-                    const n = { ...svc };
-                    if (e.target.checked) n[s.id] = { units: '1', fee: '' };
-                    else delete n[s.id];
-                    setSvc(n);
-                  }}
-                />
-                <span className="truncate text-ink">{s.name}</span>
-              </label>
+            <div key={s.id} className="space-y-1.5 border-b border-line/60 pb-2 last:border-0 last:pb-0 text-[13px]">
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="flex items-center gap-2 flex-1 min-w-[150px] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    className="w-4 h-4 accent-[var(--blue)]"
+                    checked={s.id in svc}
+                    onChange={(e) => {
+                      const n = { ...svc };
+                      if (e.target.checked) n[s.id] = { units: '1', fee: '', scope: '', upsell: '' };
+                      else delete n[s.id];
+                      setSvc(n);
+                    }}
+                  />
+                  <span className="truncate text-ink font-medium">{s.name}</span>
+                </label>
+                {s.id in svc && (
+                  <div className="flex items-center gap-1.5">
+                    <input type="number" min={0} placeholder="Units" aria-label={`${s.name} units`} className={`${inputCls} !h-7 w-16`} value={svc[s.id].units} onChange={(e) => setSvc({ ...svc, [s.id]: { ...svc[s.id], units: e.target.value } })} />
+                    <input type="number" min={0} step={1000} placeholder="₹ / mo" aria-label={`${s.name} monthly charge`} className={`${inputCls} !h-7 w-24`} value={svc[s.id].fee} onChange={(e) => setSvc({ ...svc, [s.id]: { ...svc[s.id], fee: e.target.value } })} />
+                  </div>
+                )}
+              </div>
               {s.id in svc && (
-                <div className="flex items-center gap-1.5">
-                  <input type="number" min={0} placeholder="Units" aria-label={`${s.name} units`} className={`${inputCls} !h-7 w-16`} value={svc[s.id].units} onChange={(e) => setSvc({ ...svc, [s.id]: { ...svc[s.id], units: e.target.value } })} />
-                  <input type="number" min={0} step={1000} placeholder="₹ / mo" aria-label={`${s.name} monthly charge`} className={`${inputCls} !h-7 w-24`} value={svc[s.id].fee} onChange={(e) => setSvc({ ...svc, [s.id]: { ...svc[s.id], fee: e.target.value } })} />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pl-6">
+                  <input
+                    className={`${inputCls} !h-7 text-xs`}
+                    placeholder={s.id === 'reddify' ? 'Current plan: e.g. 15 threads + 15 comments' : 'Current plan scope (e.g. deliverables/mo)'}
+                    value={svc[s.id].scope}
+                    onChange={(e) => setSvc({ ...svc, [s.id]: { ...svc[s.id], scope: e.target.value } })}
+                  />
+                  <input
+                    className={`${inputCls} !h-7 text-xs`}
+                    placeholder={s.id === 'reddify' ? 'Upselling: e.g. +15 threads & comments' : 'What are we upselling?'}
+                    value={svc[s.id].upsell}
+                    onChange={(e) => setSvc({ ...svc, [s.id]: { ...svc[s.id], upsell: e.target.value } })}
+                  />
                 </div>
               )}
             </div>
@@ -213,6 +441,8 @@ type Tab = 'overview' | 'services' | 'moms' | 'competitors' | 'gap' | 'opportuni
 export function ClientPage({ s }: { s: string }) {
   const { state, cards, go, can, research, researching } = useApp();
   const [tab, setTab] = useState<Tab>('overview');
+  const [editing, setEditing] = useState(false);
+  const [upsellOpen, setUpsellOpen] = useState(false);
   const id = fromSlug(s, state.clients.map((c) => c.id));
   const client = state.clients.find((c) => c.id === id);
   if (!client) return <Empty title="Client not found" body="It may belong to another AM, or it was removed." action={<Button onClick={() => go('clients')}>All clients</Button>} />;
@@ -220,26 +450,31 @@ export function ClientPage({ s }: { s: string }) {
   const count = <T extends { clientId: string }>(xs: T[]) => xs.filter((x) => x.clientId === client.id).length;
   const busy = researching[client.id];
   const mayResearch = can({ type: 'report.save', report: { clientId: client.id } as never });
+  const editable = can({ type: 'client.update', clientId: client.id, patch: {} });
   const retainer = clientRetainer(client, state.clientServices);
   return (
     <div>
       <button className="text-sm text-blue mb-2 no-print" onClick={() => go('clients')}>← Clients</button>
       <div className="flex flex-wrap items-center gap-2 mb-1">
-        <h1 className="text-[22px] text-ink font-normal">{client.name}</h1>
+        <h1 className="text-[22px] text-ink font-medium">{client.name}</h1>
         {client.demo && <Demo />}
-        {client.status === 'at_risk' && <Chip tone="red">At risk</Chip>}
+        {client.status === 'at_risk' ? <Chip tone="red">At risk</Chip> : <Chip tone="green">{client.status}</Chip>}
         {retainer > 0 && <Chip tone="grey">{inr(retainer)} / mo</Chip>}
-        {card?.best && <Chip tone="blue">Rank {card.rank}</Chip>}
+        {card?.best && <Chip tone="blue">Rank #{card.rank}</Chip>}
       </div>
-      <div className="flex flex-wrap items-center gap-3 mb-4">
+      <div className="flex flex-wrap items-center gap-2 mb-4">
         <p className="text-sm text-ink2 flex-1 min-w-[240px]">
           {amName(state, client.amId)} · {client.country || 'country not set'} · {client.hoursPerMonth || 0} h / month · {INDUSTRY_LABEL[client.industry] ?? client.industry}
           {client.onboardingDate ? ` · Onboarded ${fmtDate(client.onboardingDate)}` : ''}
           {client.website ? <> · <SafeLink href={client.website}>{client.website.replace(/^https?:\/\//, '')}</SafeLink></> : null}
         </p>
+        {editable && <Button onClick={() => setEditing(true)}>Edit client</Button>}
+        {editable && <Button onClick={() => setUpsellOpen(true)}>Upsell done</Button>}
         <Button onClick={() => go(`report-${slug(client.id)}`)}>Audit report</Button>
         {mayResearch && <Button kind="primary" disabled={!!busy} onClick={() => research(client.id)}>{busy ? 'Researching…' : 'Run research'}</Button>}
       </div>
+      <EditClientDialog client={editing ? client : null} onClose={() => setEditing(false)} />
+      <UpsellDoneDialog client={upsellOpen ? client : null} onClose={() => setUpsellOpen(false)} />
       {busy && <p className="text-sm text-blue -mt-2 mb-3" aria-live="polite">{busy}</p>}
       <Tabs<Tab>
         value={tab}
@@ -465,7 +700,7 @@ function Services({ client }: { client: Client }) {
   const editable = can({ type: 'clientService.upsert', cs: { clientId: client.id } as ClientService });
   const [draft, setDraft] = useState<ClientService | null>(null);
   const [bulkOpen, setBulkOpen] = useState(false);
-  const [bulkSel, setBulkSel] = useState<Record<string, { units: string; delivered: string; fee: string }>>({});
+  const [bulkSel, setBulkSel] = useState<Record<string, { units: string; delivered: string; fee: string; scope: string; upsell: string }>>({});
   const [bulkDates, setBulkDates] = useState({ startDate: isoDate(new Date()), renewalDate: '' });
   const totalFee = clientRetainer(client, state.clientServices);
   const existingIds = new Set(rows.map((r) => r.serviceId));
@@ -497,6 +732,8 @@ function Services({ client }: { client: Client }) {
           monthlyUnits: units,
           deliveredMonthly: delivered,
           monthlyFee: fee,
+          scopeDetails: v.scope.trim() || undefined,
+          upsellTarget: v.upsell.trim() || undefined,
           startDate: bulkDates.startDate || isoDate(new Date()),
           renewalDate: bulkDates.renewalDate || null,
         },
@@ -528,12 +765,16 @@ function Services({ client }: { client: Client }) {
       {rows.length === 0 ? (
         <Empty title="No services recorded" body="Select one or more services this client buys along with their monthly retainer charges." />
       ) : (
-        <Table head={['Service', 'Contracted / month', 'Delivered / month', 'Monthly charge', 'Start', 'Renewal', '']}>
+        <Table head={['Service & plan scope', 'Contracted / month', 'Delivered / month', 'Monthly charge', 'Start', 'Renewal', '']}>
           {rows.map((r) => {
             const s = state.services.find((x) => x.id === r.serviceId);
             return (
               <tr key={r.id}>
-                <td className="text-ink">{s?.name}</td>
+                <td className="text-ink">
+                  <div className="font-medium">{s?.name}</div>
+                  {r.scopeDetails && <div className="text-xs text-ink2">Plan: {r.scopeDetails}</div>}
+                  {r.upsellTarget && <div className="text-xs text-blue">Upselling: {r.upsellTarget}</div>}
+                </td>
                 <td className="num">{r.monthlyUnits} <span className="text-ink2">{s?.unit}</span></td>
                 <td className="num">{r.deliveredMonthly}{r.deliveredMonthly < r.monthlyUnits && <span className="text-red"> · under scope</span>}</td>
                 <td className="num text-ink whitespace-nowrap">{r.monthlyFee ? inr(r.monthlyFee) : '–'}</td>
@@ -580,7 +821,7 @@ function Services({ client }: { client: Client }) {
                     checked={already || checked}
                     onChange={(e) => {
                       const next = { ...bulkSel };
-                      if (e.target.checked) next[s.id] = { units: '1', delivered: '1', fee: '' };
+                      if (e.target.checked) next[s.id] = { units: '1', delivered: '1', fee: '', scope: '', upsell: '' };
                       else delete next[s.id];
                       setBulkSel(next);
                     }}
@@ -589,18 +830,24 @@ function Services({ client }: { client: Client }) {
                   {already && <Chip tone="grey">Already added</Chip>}
                 </label>
                 {checked && (
-                  <div className="grid grid-cols-3 gap-2 pl-6">
-                    <div>
-                      <div className="text-[11px] text-ink2">Contracted ({s.unit})</div>
-                      <input type="number" min={0} className={`${inputCls} !h-7`} value={bulkSel[s.id].units} onChange={(e) => setBulkSel({ ...bulkSel, [s.id]: { ...bulkSel[s.id], units: e.target.value, delivered: e.target.value } })} />
+                  <div className="space-y-1.5 pl-6">
+                    <div className="grid grid-cols-3 gap-2">
+                      <div>
+                        <div className="text-[11px] text-ink2">Contracted ({s.unit})</div>
+                        <input type="number" min={0} className={`${inputCls} !h-7`} value={bulkSel[s.id].units} onChange={(e) => setBulkSel({ ...bulkSel, [s.id]: { ...bulkSel[s.id], units: e.target.value, delivered: e.target.value } })} />
+                      </div>
+                      <div>
+                        <div className="text-[11px] text-ink2">Delivered / mo</div>
+                        <input type="number" min={0} className={`${inputCls} !h-7`} value={bulkSel[s.id].delivered} onChange={(e) => setBulkSel({ ...bulkSel, [s.id]: { ...bulkSel[s.id], delivered: e.target.value } })} />
+                      </div>
+                      <div>
+                        <div className="text-[11px] text-ink2">Monthly charge (₹)</div>
+                        <input type="number" min={0} step={1000} placeholder="₹ / mo" className={`${inputCls} !h-7`} value={bulkSel[s.id].fee} onChange={(e) => setBulkSel({ ...bulkSel, [s.id]: { ...bulkSel[s.id], fee: e.target.value } })} />
+                      </div>
                     </div>
-                    <div>
-                      <div className="text-[11px] text-ink2">Delivered / mo</div>
-                      <input type="number" min={0} className={`${inputCls} !h-7`} value={bulkSel[s.id].delivered} onChange={(e) => setBulkSel({ ...bulkSel, [s.id]: { ...bulkSel[s.id], delivered: e.target.value } })} />
-                    </div>
-                    <div>
-                      <div className="text-[11px] text-ink2">Monthly charge (₹)</div>
-                      <input type="number" min={0} step={1000} placeholder="₹ / mo" className={`${inputCls} !h-7`} value={bulkSel[s.id].fee} onChange={(e) => setBulkSel({ ...bulkSel, [s.id]: { ...bulkSel[s.id], fee: e.target.value } })} />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <input className={`${inputCls} !h-7 text-xs`} placeholder={s.id === 'reddify' ? 'Current plan: e.g. 15 threads + 15 comments' : 'Current plan scope'} value={bulkSel[s.id].scope} onChange={(e) => setBulkSel({ ...bulkSel, [s.id]: { ...bulkSel[s.id], scope: e.target.value } })} />
+                      <input className={`${inputCls} !h-7 text-xs`} placeholder={s.id === 'reddify' ? 'Upselling: e.g. +15 threads & comments' : 'What are we upselling?'} value={bulkSel[s.id].upsell} onChange={(e) => setBulkSel({ ...bulkSel, [s.id]: { ...bulkSel[s.id], upsell: e.target.value } })} />
                     </div>
                   </div>
                 )}
@@ -626,6 +873,12 @@ function Services({ client }: { client: Client }) {
               <Field label="Start date"><input type="date" className={inputCls} value={draft.startDate} onChange={(e) => setDraft({ ...draft, startDate: e.target.value })} /></Field>
               <Field label="Renewal date"><input type="date" className={inputCls} value={draft.renewalDate ?? ''} onChange={(e) => setDraft({ ...draft, renewalDate: e.target.value || null })} /></Field>
             </div>
+            <Field label="Current plan details (e.g. threads & comments)">
+              <input className={inputCls} placeholder="e.g. 15 Reddit threads + 15 comments / mo" value={draft.scopeDetails ?? ''} onChange={(e) => setDraft({ ...draft, scopeDetails: e.target.value })} />
+            </Field>
+            <Field label="What are we upselling?">
+              <input className={inputCls} placeholder="e.g. Upselling +20 threads & comments / mo" value={draft.upsellTarget ?? ''} onChange={(e) => setDraft({ ...draft, upsellTarget: e.target.value })} />
+            </Field>
             <p className="text-xs text-ink2">Unit: {state.services.find((s) => s.id === draft.serviceId)?.unit}</p>
           </>
         )}

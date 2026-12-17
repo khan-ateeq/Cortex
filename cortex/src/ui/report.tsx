@@ -1,14 +1,14 @@
 'use client';
 import React, { useMemo, useState } from 'react';
-import { useApp, fromSlug, slug, svcName } from './app-context';
+import { useApp, amName, fromSlug, slug, svcName } from './app-context';
 import { Bar, Button, Card, Chip, Empty, SafeLink, Stat, Table, Tabs } from './kit';
 import { reportData, sourceLabel, type ReportData } from '../core/report';
-import type { Platform, ResearchReport } from '../core/types';
-import { fmtDate, inr, PLATFORM_LABEL, round } from '../core/util';
+import type { Client, Platform, ResearchReport } from '../core/types';
+import { clientRetainer, fmtDate, inr, INDUSTRY_LABEL, PLATFORM_LABEL, round } from '../core/util';
 import { buildAuditWorkbook } from './excel';
 import { useOpenPitch } from './dashboard';
 
-type Tab = 'summary' | 'audit' | 'actions' | 'roadmap';
+type Tab = 'full' | 'summary' | 'audit' | 'actions' | 'roadmap';
 
 /** Client bar (blue) against the competitor median (grey), per platform. */
 export function PlatformChart({ d, limit }: { d: ReportData; limit?: number }) {
@@ -45,7 +45,7 @@ export function PlatformChart({ d, limit }: { d: ReportData; limit?: number }) {
 
 export function ReportPage({ s }: { s: string }) {
   const { state, now, go, backend, toast, research, researching, can } = useApp();
-  const [tab, setTab] = useState<Tab>('summary');
+  const [tab, setTab] = useState<Tab>('full');
   const [busy, setBusy] = useState(false);
   const id = fromSlug(s, state.clients.map((c) => c.id));
   const client = state.clients.find((c) => c.id === id);
@@ -113,13 +113,31 @@ export function ReportPage({ s }: { s: string }) {
             value={tab}
             onChange={setTab}
             tabs={[
-              { id: 'summary', label: 'Summary' },
-              { id: 'audit', label: 'Audit' },
+              { id: 'full', label: 'Full report' },
+              { id: 'summary', label: 'Executive summary' },
+              { id: 'audit', label: 'Competitor audit' },
               { id: 'actions', label: 'Action plan', count: report.actions.length },
-              { id: 'roadmap', label: 'Roadmap & timeline' },
+              { id: 'roadmap', label: '12-week roadmap' },
             ]}
           />
-          {tab === 'summary' && <SummaryTab report={report} d={d} />}
+          {tab === 'full' && (
+            <div className="space-y-8">
+              <SummaryTab client={client} report={report} d={d} />
+              <div className="pt-2 border-t border-line">
+                <h2 className="text-[18px] font-medium text-ink mb-4">Competitor benchmark & platform audit</h2>
+                <AuditTab report={report} d={d} clientName={client.name} />
+              </div>
+              <div className="pt-2 border-t border-line">
+                <h2 className="text-[18px] font-medium text-ink mb-4">Prioritized action plan</h2>
+                <ActionsTab report={report} />
+              </div>
+              <div className="pt-2 border-t border-line">
+                <h2 className="text-[18px] font-medium text-ink mb-4">12-week growth & upsell roadmap</h2>
+                <RoadmapTab report={report} />
+              </div>
+            </div>
+          )}
+          {tab === 'summary' && <SummaryTab client={client} report={report} d={d} />}
           {tab === 'audit' && <AuditTab report={report} d={d} clientName={client.name} />}
           {tab === 'actions' && <ActionsTab report={report} />}
           {tab === 'roadmap' && <RoadmapTab report={report} />}
@@ -129,35 +147,83 @@ export function ReportPage({ s }: { s: string }) {
   );
 }
 
-function SummaryTab({ report, d }: { report: ResearchReport; d: ReportData }) {
-  const { all } = useApp();
+function SummaryTab({ client, report, d }: { client: Client; report: ResearchReport; d: ReportData }) {
+  const { state, all } = useApp();
   const open = useOpenPitch();
   const openPitch = (serviceId: string) => {
     const o = all.find((x) => x.clientId === d.clientId && x.serviceId === serviceId);
     if (o) open(o);
   };
+  const retainer = clientRetainer(client, state.clientServices);
+  const activeServices = state.clientServices.filter((cs) => cs.clientId === client.id);
   return (
     <div className="space-y-5">
-      <Card className="p-4 sm:p-5">
-        <div className="text-xs font-medium text-ink2 mb-1">Overview</div>
+      <Card className="p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-line">
+          <div>
+            <div className="text-xs font-medium uppercase tracking-wide text-blue">Executive Audit Brief</div>
+            <div className="text-sm text-ink2 mt-0.5">
+              AM: <b className="text-ink font-medium">{amName(state, client.amId)}</b> · {INDUSTRY_LABEL[client.industry] ?? client.industry}
+              {client.onboardingDate ? ` · Onboarded ${fmtDate(client.onboardingDate)}` : ''}
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {activeServices.map((cs) => (
+              <Chip key={cs.id} tone="blue">
+                {svcName(state, cs.serviceId)}{cs.scopeDetails ? ` (${cs.scopeDetails})` : ''}
+              </Chip>
+            ))}
+          </div>
+        </div>
         <p className="text-[15px] text-ink leading-relaxed">{report.overview}</p>
+        {client.performanceNotes && (
+          <div className="mt-3 rounded-lg bg-surface border border-line p-3 text-[13px] text-ink">
+            <span className="font-medium text-ink2">Latest tracker performance: </span>{client.performanceNotes}
+          </div>
+        )}
+        {(client.trackerMetrics?.length ?? 0) > 0 && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {client.trackerMetrics!.map((m, i) => (
+              <span key={i} className="rounded-lg bg-surface border border-line px-3 py-1.5 text-xs">
+                <span className="text-ink2">{m.label}: </span>
+                <b className="text-ink font-medium">{m.value}</b>
+              </span>
+            ))}
+          </div>
+        )}
       </Card>
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Stat label="Competitors tracked" value={d.kpis.competitors} />
-        <Stat label="Platforms 30%+ behind" value={d.kpis.platformsBehind} />
+      <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
+        <Stat label="Current retainer" value={inr(retainer)} sub="/ mo" />
+        <Stat label="Competitors tracked" value={d.kpis.competitors} sub="in benchmark" />
+        <Stat label="Platforms 30%+ behind" value={d.kpis.platformsBehind} sub="high-gap channels" />
         <Stat label="Biggest gap" value={<span className="text-[15px]">{d.kpis.biggestGap}</span>} />
-        <Stat label="Top 3 upsells" value={inr(d.kpis.potentialMonthly)} sub="a month" />
+        <Stat label="Top 3 upsells" value={inr(d.kpis.potentialMonthly)} sub="/ mo potential" />
+        <Stat label="Annualized upsell" value={inr(d.kpis.potentialMonthly * 12)} sub="12-mo impact" />
       </div>
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
-        <Card className="p-4">
-          <div className="text-sm font-medium text-ink mb-2">Insights</div>
-          <ul className="space-y-2 text-[13px] text-ink list-disc pl-5">{report.insights.map((i, k) => <li key={k}>{i}</li>)}</ul>
+        <Card className="p-5">
+          <div className="text-sm font-medium text-ink mb-2.5">Key strategic insights</div>
+          <ul className="space-y-2 text-[13px] text-ink list-disc pl-5 leading-relaxed">{report.insights.map((i, k) => <li key={k}>{i}</li>)}</ul>
         </Card>
-        <Card className="p-4">
-          <div className="text-sm font-medium text-ink mb-3">Client vs competitors</div>
-          <PlatformChart d={d} limit={6} />
+        <Card className="p-5">
+          <div className="text-sm font-medium text-ink mb-3">Client vs competitor median</div>
+          <PlatformChart d={d} limit={8} />
         </Card>
       </div>
+      {report.competitorNotes.length > 0 && (
+        <Card className="p-5">
+          <div className="text-sm font-medium text-ink mb-3">Competitor strengths & weaknesses</div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {report.competitorNotes.map((n, k) => (
+              <div key={k} className="rounded-xl border border-line bg-surface p-3.5">
+                <div className="text-sm font-medium text-ink mb-1.5">{n.name}</div>
+                <div className="text-xs text-ink"><span className="font-medium text-green">Strengths:</span> {n.strengths}</div>
+                <div className="text-xs text-ink2 mt-1.5"><span className="font-medium text-red">Weaknesses:</span> {n.weaknesses}</div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
       <div>
         <h2 className="text-[15px] text-ink mb-2">Services the client lacks</h2>
         {d.lacking.length === 0 ? <Empty title="No upsell found yet" body="Add competitors or counts, then run research again." /> : (

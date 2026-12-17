@@ -7,6 +7,8 @@ import { AssistantChat } from './assistant';
 const ICONS: Record<string, string> = {
   dashboard: 'M3 13h8V3H3zm0 8h8v-6H3zm10 0h8V11h-8zm0-18v6h8V3z',
   clients: 'M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3m-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3m0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5m8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5',
+  ranking: 'M7.5 21H2V9h5.5zm7.25-18h-5.5v18h5.5zM22 11h-5.5v10H22z',
+  upseller: 'M16 6l2.29 2.29-4.88 4.88-4-4L2 16.59 3.41 18l6-6 4 4 6.3-6.29L22 12V6z',
   research: 'M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14',
   planner: 'M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-2 .9-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2m0 16H5V10h14zM9 14H7v-2h2zm4 0h-2v-2h2zm4 0h-2v-2h2z',
   pitches: 'M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8zm2 16H8v-2h8zm0-4H8v-2h8zm-3-5V3.5L18.5 9z',
@@ -20,11 +22,13 @@ export const Icon = ({ name, className = 'w-5 h-5' }: { name: string; className?
 );
 
 const ALL_NAV = [
-  { id: 'dashboard', label: 'Ranking' },
+  { id: 'dashboard', label: 'Dashboard' },
   { id: 'clients', label: 'Clients' },
-  { id: 'research', label: 'Competitor review' },
+  { id: 'ranking', label: 'Ranking' },
+  { id: 'upseller', label: 'UpSeller' },
+  { id: 'research', label: 'Competitor Review' },
   { id: 'pitches', label: 'Pitches' },
-  { id: 'assistant', label: 'AI Assistant' },
+  { id: 'assistant', label: 'Cortex AI' },
   { id: 'admin', label: 'Admin' },
 ];
 
@@ -124,11 +128,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const active = route.startsWith('client-') || route.startsWith('report-') ? 'clients' : route.startsWith('pitch-') ? 'pitches' : route.startsWith('assistant') ? 'assistant' : route.startsWith('admin') ? 'admin' : NAV.some((n) => n.id === route) ? route : 'dashboard';
   return (
     <div className="min-h-screen flex flex-col">
-      <header className="sticky top-0 z-30 bg-bg border-b border-line no-print">
+      <header className="sticky top-0 z-30 bg-bg/95 backdrop-blur border-b border-line no-print">
+        <div className="h-[3px] w-full" style={{ background: 'linear-gradient(90deg, #1a73e8 0%, #34a853 34%, #fbbc04 68%, #ea4335 100%)' }} />
         <div className="flex items-center gap-3 px-3 sm:px-5 h-16">
           <button onClick={() => go('dashboard')} className="flex items-center gap-2 shrink-0" aria-label="Cortex home">
             <Logo />
-            <span className="text-[20px] text-ink hidden sm:inline">Cortex</span>
+            <span className="text-[20px] font-medium tracking-tight text-ink hidden sm:inline">Cortex</span>
           </button>
           <Search />
           <div className="flex items-center gap-2 shrink-0">
@@ -192,7 +197,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <div className="flex items-center justify-between mb-2">
                 <div className="flex items-center gap-2 text-sm font-medium text-ink">
                   <Icon name="assistant" className="w-4 h-4 text-blue" />
-                  Cortex AI Assistant
+                  Cortex AI
                 </div>
                 <div className="flex items-center gap-2">
                   <button className="text-xs text-blue hover:underline" onClick={() => { setDrawerOpen(false); go('assistant'); }}>Full screen</button>
