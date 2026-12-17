@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { answerLocally, buildAssistantContext } from '../src/core/assistant';
+import { clientRetainer, totalRetainer } from '../src/core/util';
 import { makeSeed } from '../src/core/seed';
 import { computeGap, evaluatePair, rankClients, readinessScore, signalsScore, momProblemScore } from '../src/core/engine';
 import { pitchView, newPitch } from '../src/core/pitch';
@@ -206,7 +208,7 @@ describe('config, rate card, access and calibration', () => {
     expect(svc(s, 'reddify')).toMatchObject({ unitPrice: 750, pricePlaceholder: false });
   });
 
-  it('AMs only touch their own clients; BD is read-only; BD never sees MOM text', () => {
+  it('AMs only touch their own clients; BD can add/edit client data but cannot change Admin config', () => {
     const s = fresh();
     const riya = { id: 'u1', name: 'Riya', email: 'r', role: 'AM' as const, amId: 'am_riya' };
     const bd = { id: 'u2', name: 'B', email: 'b', role: 'BD' as const, amId: null };
@@ -214,9 +216,25 @@ describe('config, rate card, access and calibration', () => {
     expect(canPerform(s, riya, upd('cl_fintrail')).ok).toBe(true);
     expect(canPerform(s, riya, upd('cl_learnleap')).ok).toBe(false);
     expect(canPerform(s, riya, { type: 'config.update', weights: {} }).ok).toBe(false);
-    expect(canPerform(s, bd, upd('cl_fintrail')).ok).toBe(false);
+    expect(canPerform(s, bd, upd('cl_fintrail')).ok).toBe(true);
+    expect(canPerform(s, bd, { type: 'config.update', weights: {} }).ok).toBe(false);
     expect(filterStateFor(s, riya).clients.length).toBe(3);
-    expect(filterStateFor(s, bd).moms.every((m) => m.text.startsWith('(MOM text'))).toBe(true);
+    expect(filterStateFor(s, bd).clients.length).toBe(5);
+  });
+
+  it('computes client and portfolio monthly retainers and scopes AI Assistant by role', () => {
+    const s = fresh();
+    const admin = { id: 'u0', name: 'Admin', email: 'a', role: 'Admin' as const, amId: null };
+    const riya = { id: 'u1', name: 'Riya Kapoor', email: 'r', role: 'AM' as const, amId: 'am_riya' };
+    expect(clientRetainer(cli(s, 'cl_fintrail'), s.clientServices)).toBe(145000);
+    expect(totalRetainer(s.clients, s.clientServices)).toBe(495000);
+    const amCtx = buildAssistantContext(s, riya, NOW);
+    expect(amCtx).toContain('Fintrail Money');
+    expect(amCtx).not.toContain('LearnLeap Academy');
+    const adminAns = answerLocally(s, admin, 'What is our total monthly revenue?', NOW);
+    expect(adminAns).toContain('₹4,95,000');
+    const amAns = answerLocally(s, riya, 'What is my total monthly revenue?', NOW);
+    expect(amAns).toContain('₹3,40,000');
   });
 
   it('waits for enough outcomes, then suggests weights that sum to 1', () => {

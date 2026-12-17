@@ -18,6 +18,12 @@ export const ReadinessS = z.object({
   nextDecisionDate: date.nullable(),
 });
 
+export const TrackerMetricS = z.object({
+  label: text(120).min(1),
+  value: text(200),
+  period: text(80).optional(),
+});
+
 export const ClientS = z.object({
   id,
   name: text(200).min(1),
@@ -28,13 +34,27 @@ export const ClientS = z.object({
   amId: id,
   status: z.enum(['active', 'at_risk', 'paused']),
   summary: text(2000),
+  onboardingDate: date.nullable().optional(),
+  monthlyRetainer: z.number().min(0).max(1e9).optional(),
+  trackerUrl: url.optional(),
+  performanceNotes: text(5000).optional(),
+  trackerMetrics: z.array(TrackerMetricS).max(50).optional(),
   readiness: ReadinessS,
   links: z.array(z.object({ label: text(120), url })).max(50),
   feasibility: z.record(z.string(), unit),
   demo: z.boolean(),
 });
 
-const ClientServiceS = z.object({ id, clientId: id, serviceId: id, monthlyUnits: z.number().min(0).max(100000), deliveredMonthly: z.number().min(0).max(100000), startDate: date, renewalDate: date.nullable() });
+const ClientServiceS = z.object({
+  id,
+  clientId: id,
+  serviceId: id,
+  monthlyUnits: z.number().min(0).max(100000),
+  deliveredMonthly: z.number().min(0).max(100000),
+  monthlyFee: z.number().min(0).max(1e9).optional(),
+  startDate: date,
+  renewalDate: date.nullable(),
+});
 const MomS = z.object({ id, clientId: id, date, title: text(200), text: text(50000), source: z.enum(['call_assistant', 'manual']), demo: z.boolean() });
 const InsightS = z.object({ id, momId: id, clientId: id, type: z.enum(INSIGHT_TYPES), serviceId: id.nullable(), quote: text(400), date, confidence: unit, resolved: z.boolean().optional() });
 const CompetitorS = z.object({ id, clientId: id, name: text(200).min(1), website: url, status: z.enum(['suggested', 'approved', 'rejected']), demo: z.boolean() });

@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { useApp, slug, amName, svcName } from './app-context';
 import { Bar, Button, Card, Chip, Demo, Empty, SectionTitle, Select, Stat } from './kit';
 import type { ClientCard, Opportunity } from '../core/types';
-import { fmtDate, inr, INDUSTRY_LABEL, n2, uid } from '../core/util';
+import { fmtDate, inr, INDUSTRY_LABEL, n2, totalRetainer, uid } from '../core/util';
 import { newPitch } from '../core/pitch';
 import { ranksOf } from '../core/engine';
 
@@ -229,32 +229,36 @@ export function Dashboard() {
   const { cards, state, user, month, dispatch, toast, go } = useApp();
   const [am, setAm] = useState<string>('');
   const list = cards.filter((c) => !am || c.client.amId === am);
-  const withBest = cards.filter((c) => c.best);
+  const visibleClients = state.clients.filter((c) => !am || c.amId === am);
+  const withBest = list.filter((c) => c.best);
+  const retainerMonthly = totalRetainer(visibleClients, state.clientServices);
   const monthly = withBest.reduce((s, c) => s + c.best!.expectedRevenueMonthly, 0);
   const weighted = withBest.reduce((s, c) => s + c.best!.priority, 0);
+  const atRiskCount = visibleClients.filter((c) => c.status === 'at_risk').length;
   const pending = state.users.filter((u) => u.status === 'pending').length;
   const monthLabel = new Date(month + '-01T00:00:00Z').toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
   return (
     <div>
       <SectionTitle
-        title={`Who to approach first, ${monthLabel}`}
-        sub="Clients ranked by expected revenue × chance of yes. Every number is backed by the client's audit report."
+        title={`Client overview & upsell ranking, ${monthLabel}`}
+        sub="Live recurring retainers, client health, and upsell priorities backed by each client's audit report."
         right={
           <>
             {user.role !== 'AM' && (
               <Select
                 ariaLabel="Filter by account manager"
                 value={am}
-                options={[{ value: '', label: 'All account managers' }, ...state.ams.filter((a) => a.role === 'AM').map((a) => ({ value: a.id, label: a.name }))]}
+                options={[{ value: '', label: 'All account managers' }, ...state.ams.filter((a) => a.role === 'AM' || a.role === 'Lead').map((a) => ({ value: a.id, label: a.name }))]}
                 onChange={(v) => setAm(v)}
               />
             )}
-            {user.role !== 'BD' && (
-              <Button onClick={async () => { if (await dispatch({ type: 'ranks.snapshot', month, ranks: ranksOf(cards) })) toast('Ranks saved. Next month shows the movement.'); }}>
-                Save this month's ranks
-              </Button>
-            )}
+            <Button kind="primary" onClick={() => go('assistant-summary')}>
+              Monthly AI summary
+            </Button>
+            <Button onClick={async () => { if (await dispatch({ type: 'ranks.snapshot', month, ranks: ranksOf(cards) })) toast('Ranks saved. Next month shows the movement.'); }}>
+              Save this month's ranks
+            </Button>
           </>
         }
       />
@@ -263,10 +267,11 @@ export function Dashboard() {
           <b className="text-blue">{pending} signup {pending === 1 ? 'request' : 'requests'}</b> waiting for your approval. Review →
         </button>
       )}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
-        <Stat label="Clients ranked" value={withBest.length} sub={`${cards.length - withBest.length} with no upsell yet`} />
-        <Stat label="Potential revenue" value={inr(monthly)} sub="a month, best upsell per client" />
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-5">
+        <Stat label="Current retainer" value={inr(retainerMonthly)} sub={`${visibleClients.length} clients · ${inr(retainerMonthly * 12)} / yr`} />
+        <Stat label="Upsell potential" value={inr(monthly)} sub="a month, best upsell per client" />
         <Stat label="Weighted pipeline" value={inr(weighted)} sub="revenue × chance of yes" />
+        <Stat label="Clients ranked" value={withBest.length} sub={atRiskCount ? `${atRiskCount} at risk` : 'all active healthy'} />
         <Stat label="Audits ready" value={`${state.reports.length} of ${state.clients.length}`} sub="clients with a research report" />
       </div>
       {list.length === 0 ? (

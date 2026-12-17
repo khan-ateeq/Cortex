@@ -8,6 +8,7 @@ import { CompetitorReview } from './research';
 import { PitchEditor, PitchesList } from './pitch';
 import { ReportPage } from './report';
 import { Admin } from './admin';
+import { AssistantPage } from './assistant';
 import { AuthScreen } from './auth';
 import { ErrorBox, Skeleton } from './kit';
 
@@ -17,6 +18,7 @@ function Routes() {
   if (route.startsWith('pitch-')) return <PitchEditor s={route.slice(6)} />;
   if (route.startsWith('report-')) return <ReportPage s={route.slice(7)} />;
   if (route.startsWith('admin-')) return <Admin initial={route.slice(6)} />;
+  if (route === 'assistant-summary') return <AssistantPage initialPrompt="Give me a monthly executive summary of revenue, top-performing clients, at-risk accounts, and recent MOM highlights." />;
   switch (route) {
     case 'clients':
       return <ClientsList />;
@@ -24,6 +26,8 @@ function Routes() {
       return <CompetitorReview />;
     case 'pitches':
       return <PitchesList />;
+    case 'assistant':
+      return <AssistantPage />;
     case 'admin':
       return <Admin />;
     default:

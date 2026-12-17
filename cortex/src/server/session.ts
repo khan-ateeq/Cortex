@@ -1,19 +1,22 @@
 // Email + password sessions: scrypt password hashes and an HMAC-signed, httpOnly cookie.
-import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { cookies } from 'next/headers';
 
 const COOKIE = 'cortex_session';
 const DAYS = 7;
 
-type G = typeof globalThis & { __cortexSecret?: string };
+type G = typeof globalThis & { __cortexSecretWarned?: boolean };
 function secret(): string {
   if (process.env.AUTH_SECRET) return process.env.AUTH_SECRET;
   const g = globalThis as G;
-  if (!g.__cortexSecret) {
-    g.__cortexSecret = randomBytes(32).toString('hex');
-    console.warn('[cortex] AUTH_SECRET is not set: using a temporary secret, so sessions end when the server restarts.');
+  if (!g.__cortexSecretWarned) {
+    g.__cortexSecretWarned = true;
+    console.warn('[cortex] AUTH_SECRET is not set: using a deterministic demo fallback secret. Set AUTH_SECRET in production.');
   }
-  return g.__cortexSecret;
+  // Deterministic across serverless instances (e.g. Vercel lambdas) so a login cookie
+  // issued by /api/auth/login remains valid in /api/clients/[id]/research even without AUTH_SECRET.
+  const seed = process.env.VERCEL_PROJECT_ID || process.env.VERCEL_URL || process.env.DATABASE_URL || 'cortex-demo-fallback-v1';
+  return createHash('sha256').update(`cortex-session:${seed}`).digest('hex');
 }
 
 export function hashPassword(pw: string): string {

@@ -19,20 +19,22 @@ export function visibleClientIds(state: AppState, user: SessionUser): Set<string
 export function canPerform(state: AppState, user: SessionUser, a: Action): { ok: true } | { ok: false; reason: string } {
   if (user.role === 'Admin') return { ok: true };
   if (ADMIN_ONLY.has(a.type)) return { ok: false, reason: 'Only an Admin can do this' };
-  if (user.role === 'BD') return { ok: false, reason: 'BD has read-only access' };
   if (a.type === 'am.update') {
     if (user.role === 'Lead') return { ok: true };
+    if (user.role === 'BD') return { ok: false, reason: 'Only Leads or Admins can update AM profiles' };
     return a.amId === user.amId ? { ok: true } : { ok: false, reason: 'You can only change your own hours' };
   }
   if (a.type === 'ranks.snapshot') return { ok: true };
   const cid = actionClientId(state, a);
   if (cid === null) return { ok: false, reason: 'Unknown target' };
   if (a.type === 'client.create')
-    return user.role === 'Lead' || (user.amId && a.client.amId === user.amId) ? { ok: true } : { ok: false, reason: 'Add clients under your own name' };
+    return user.role === 'Lead' || user.role === 'BD' || (user.amId && a.client.amId === user.amId)
+      ? { ok: true }
+      : { ok: false, reason: 'Add clients under your own name' };
   return visibleClientIds(state, user).has(cid) ? { ok: true } : { ok: false, reason: 'This client belongs to another AM' };
 }
 
-/** The slice of state a user receives. BD sees summaries: MOM text is withheld. */
+/** The slice of state a user receives, scoped by role. */
 export function filterStateFor(state: AppState, user: SessionUser): AppState {
   const ids = visibleClientIds(state, user);
   const keep = <T extends { clientId: string }>(xs: T[]) => xs.filter((x) => ids.has(x.clientId));
@@ -40,7 +42,7 @@ export function filterStateFor(state: AppState, user: SessionUser): AppState {
     ...state,
     clients: state.clients.filter((c) => ids.has(c.id)),
     clientServices: keep(state.clientServices),
-    moms: keep(state.moms).map((m) => (user.role === 'BD' ? { ...m, text: '(MOM text is visible to the account team only)' } : m)),
+    moms: keep(state.moms),
     insights: keep(state.insights),
     competitors: keep(state.competitors),
     activities: keep(state.activities),

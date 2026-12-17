@@ -25,6 +25,7 @@ export class ServerBackend implements Backend {
     fitCheck: (i) => post('/api/ai/fit', i),
     suggestCompetitors: async (i) => (await post<{ competitors: { name: string; website: string }[] }>('/api/ai/competitors', i)).competitors,
     draftPitch: async ({ pitchId }) => (await post<{ text: string }>('/api/ai/pitch', { pitchId })).text,
+    askAssistant: (i) => post<{ answer: string; mode: 'live' | 'demo'; model: string; scopeLabel: string }>('/api/ai/assistant', i),
   };
   private last: AppState | null = null;
   private keep = (r: LoadResult) => {

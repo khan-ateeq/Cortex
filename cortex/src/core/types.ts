@@ -65,6 +65,12 @@ export interface Readiness {
   nextDecisionDate: string | null; // ISO date
 }
 
+export interface TrackerMetric {
+  label: string;
+  value: string;
+  period?: string;
+}
+
 export interface Client {
   id: string;
   name: string;
@@ -75,6 +81,11 @@ export interface Client {
   amId: string;
   status: 'active' | 'at_risk' | 'paused';
   summary: string;
+  onboardingDate?: string | null; // ISO date
+  monthlyRetainer?: number; // current monthly retainer/charges in INR (explicit override or fallback)
+  trackerUrl?: string; // linked Excel / Google Sheet tracker URL
+  performanceNotes?: string; // performance insights summary (manual or from tracker)
+  trackerMetrics?: TrackerMetric[]; // key metrics imported from Excel/CSV tracker
   readiness: Readiness;
   links: { label: string; url: string }[];
   feasibility: Record<string, number>; // serviceId -> 0..1, default 1
@@ -87,6 +98,7 @@ export interface ClientService {
   serviceId: string;
   monthlyUnits: number; // contracted units per month
   deliveredMonthly: number; // activity delivered by us per month, same unit
+  monthlyFee?: number; // current monthly retainer/charge in INR for this service
   startDate: string;
   renewalDate: string | null;
 }

@@ -195,12 +195,29 @@ export function applyAction(state: AppState, a: Action, actor: string, nowIso: s
         audit: audit('user.decide', `${u.email}: ${a.status} as ${role}`),
       };
     }
-    case 'user.update':
+    case 'user.update': {
+      const target = state.users.find((u) => u.id === a.id);
+      if (!target) throw new ActionError(`Not found: ${a.id}`);
+      const nextRole = a.patch.role ?? target.role;
+      let ams = state.ams;
+      let amId = target.amId;
+      if (nextRole === 'AM' || nextRole === 'Lead') {
+        const existing = state.ams.find((m) => m.email.toLowerCase() === target.email.toLowerCase());
+        if (existing) {
+          amId = existing.id;
+          ams = state.ams.map((m) => (m.id === existing.id ? { ...m, role: nextRole, name: a.patch.name ?? m.name } : m));
+        } else {
+          amId = `am_${target.id.replace(/[^\w]/g, '').slice(-12)}`;
+          ams = [...state.ams, { id: amId, name: a.patch.name ?? target.name, email: target.email, role: nextRole, leadId: null, demo: target.demo }];
+        }
+      }
       return {
         ...state,
-        users: upd(state.users, a.id, (u) => ({ ...u, ...a.patch })),
-        audit: audit('user.update', `${state.users.find((u) => u.id === a.id)?.email ?? a.id}: ${Object.entries(a.patch).map(([k, v]) => `${k}=${v}`).join(', ')}`),
+        ams,
+        users: upd(state.users, a.id, (u) => ({ ...u, ...a.patch, amId })),
+        audit: audit('user.update', `${target.email}: ${Object.entries(a.patch).map(([k, v]) => `${k}=${v}`).join(', ')}`),
       };
+    }
     case 'report.save':
       return {
         ...state,

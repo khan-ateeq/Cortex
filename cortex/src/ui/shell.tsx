@@ -2,6 +2,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp, slug } from './app-context';
 import { Logo } from './auth';
+import { AssistantChat } from './assistant';
 
 const ICONS: Record<string, string> = {
   dashboard: 'M3 13h8V3H3zm0 8h8v-6H3zm10 0h8V11h-8zm0-18v6h8V3z',
@@ -9,6 +10,7 @@ const ICONS: Record<string, string> = {
   research: 'M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14',
   planner: 'M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-2 .9-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2m0 16H5V10h14zM9 14H7v-2h2zm4 0h-2v-2h2zm4 0h-2v-2h2z',
   pitches: 'M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8zm2 16H8v-2h8zm0-4H8v-2h8zm-3-5V3.5L18.5 9z',
+  assistant: 'M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z',
   admin: 'M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.47.47 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.46.46 0 0 0-.12-.61zM12 15.6A3.6 3.6 0 1 1 15.6 12 3.6 3.6 0 0 1 12 15.6',
 };
 export const Icon = ({ name, className = 'w-5 h-5' }: { name: string; className?: string }) => (
@@ -22,6 +24,7 @@ const ALL_NAV = [
   { id: 'clients', label: 'Clients' },
   { id: 'research', label: 'Competitor review' },
   { id: 'pitches', label: 'Pitches' },
+  { id: 'assistant', label: 'AI Assistant' },
   { id: 'admin', label: 'Admin' },
 ];
 
@@ -115,9 +118,10 @@ function UserMenu() {
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const { route, go, loaded, backend, toast, setLoaded, user, state } = useApp();
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const NAV = ALL_NAV.filter((n) => n.id !== 'admin' || user.role === 'Admin' || user.role === 'Lead');
   const pending = user.role === 'Admin' ? state.users.filter((u) => u.status === 'pending').length : 0;
-  const active = route.startsWith('client-') || route.startsWith('report-') ? 'clients' : route.startsWith('pitch-') ? 'pitches' : route.startsWith('admin') ? 'admin' : NAV.some((n) => n.id === route) ? route : 'dashboard';
+  const active = route.startsWith('client-') || route.startsWith('report-') ? 'clients' : route.startsWith('pitch-') ? 'pitches' : route.startsWith('assistant') ? 'assistant' : route.startsWith('admin') ? 'admin' : NAV.some((n) => n.id === route) ? route : 'dashboard';
   return (
     <div className="min-h-screen flex flex-col">
       <header className="sticky top-0 z-30 bg-bg border-b border-line no-print">
@@ -181,6 +185,33 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </nav>
         <main className="flex-1 min-w-0 px-4 sm:px-6 py-5 pb-24 md:pb-8 max-w-[1240px]">{children}</main>
       </div>
+      {active !== 'assistant' && (
+        <div className="no-print">
+          {drawerOpen && (
+            <div className="fixed bottom-20 md:bottom-20 right-4 z-50 w-[min(420px,calc(100vw-2rem))] rounded-2xl border border-line bg-raised shadow-2xl p-4 flex flex-col max-h-[75vh]">
+              <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center gap-2 text-sm font-medium text-ink">
+                  <Icon name="assistant" className="w-4 h-4 text-blue" />
+                  Cortex AI Assistant
+                </div>
+                <div className="flex items-center gap-2">
+                  <button className="text-xs text-blue hover:underline" onClick={() => { setDrawerOpen(false); go('assistant'); }}>Full screen</button>
+                  <button className="text-xs text-ink2 hover:text-ink px-1.5" onClick={() => setDrawerOpen(false)} aria-label="Close assistant">✕</button>
+                </div>
+              </div>
+              <AssistantChat compact />
+            </div>
+          )}
+          <button
+            onClick={() => setDrawerOpen((v) => !v)}
+            className="fixed bottom-18 md:bottom-5 right-4 z-40 h-11 px-4 rounded-full bg-blue text-white shadow-lg hover:opacity-95 flex items-center gap-2 text-sm font-medium"
+            aria-label="Toggle Cortex AI Assistant"
+          >
+            <Icon name="assistant" className="w-4 h-4" />
+            <span>{drawerOpen ? 'Close AI' : 'Ask Cortex AI'}</span>
+          </button>
+        </div>
+      )}
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-bg border-t border-line flex overflow-x-auto no-print" aria-label="Main">
         {NAV.map((n) => (
           <button key={n.id} onClick={() => go(n.id)} className={`flex-1 min-w-[60px] flex flex-col items-center justify-center h-14 text-[11px] ${active === n.id ? 'text-blue' : 'text-ink2'}`}>

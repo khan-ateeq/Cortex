@@ -83,3 +83,23 @@ export const INDUSTRY_LABEL: Record<string, string> = {
   industrial: 'Industrial manufacturing',
   health: 'Health',
 };
+
+/** Current monthly retainer (INR) for one client: sums per-service monthlyFee when entered, else falls back to client.monthlyRetainer. */
+export function clientRetainer(
+  client: { id: string; monthlyRetainer?: number },
+  clientServices: { clientId: string; monthlyFee?: number }[],
+): number {
+  const fromServices = clientServices
+    .filter((cs) => cs.clientId === client.id && typeof cs.monthlyFee === 'number' && cs.monthlyFee > 0)
+    .reduce((sum, cs) => sum + (cs.monthlyFee ?? 0), 0);
+  if (fromServices > 0) return fromServices;
+  return client.monthlyRetainer && client.monthlyRetainer > 0 ? client.monthlyRetainer : 0;
+}
+
+/** Total monthly retainer (INR) across a list of clients. */
+export function totalRetainer(
+  clients: { id: string; monthlyRetainer?: number }[],
+  clientServices: { clientId: string; monthlyFee?: number }[],
+): number {
+  return clients.reduce((sum, c) => sum + clientRetainer(c, clientServices), 0);
+}

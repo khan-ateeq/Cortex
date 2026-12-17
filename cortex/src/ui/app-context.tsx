@@ -1,5 +1,5 @@
 'use client';
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { Action } from '../core/actions';
 import { canPerform } from '../core/access';
 import { rankClients } from '../core/engine';
@@ -12,6 +12,7 @@ export interface AiClient {
   fitCheck(i: { clientName: string; industry: string; summary: string; serviceName: string; unit: string }): Promise<{ score: number; reason: string }>;
   suggestCompetitors(i: { clientName: string; website: string; industry: string; summary: string }): Promise<{ name: string; website: string }[]>;
   draftPitch(i: { pitchId: string; prompt: string }): Promise<string>;
+  askAssistant?: (i: { question: string; history: { role: 'user' | 'assistant'; text: string }[] }) => Promise<{ answer: string; mode: 'live' | 'demo'; model: string; scopeLabel: string }>;
 }
 
 export interface Loaded {
@@ -96,7 +97,13 @@ function readHash() {
 }
 
 export function AppProvider({ backend, loaded: initial, onLogout, children }: { backend: Backend; loaded: Loaded; onLogout: (r: LoadResult) => void; children: React.ReactNode }) {
-  const [loaded, setLoaded] = useState(initial);
+  const [loaded, setLoadedState] = useState(initial);
+  const stateRef = useRef(initial.state);
+  stateRef.current = loaded.state;
+  const setLoaded = useCallback((next: Loaded) => {
+    stateRef.current = next.state;
+    setLoadedState(next);
+  }, []);
   const [toasts, setToasts] = useState<{ id: number; msg: string; tone: 'info' | 'error' }[]>([]);
   const [route, setRoute] = useState(readHash);
   const [researching, setResearching] = useState<Record<string, string>>({});
@@ -113,7 +120,10 @@ export function AppProvider({ backend, loaded: initial, onLogout, children }: { 
   }, []);
   useEffect(() => {
     if (!backend.subscribe) return;
-    return backend.subscribe((s) => setLoaded((l) => ({ ...l, state: s })));
+    return backend.subscribe((s) => {
+      stateRef.current = s;
+      setLoadedState((l) => ({ ...l, state: s }));
+    });
   }, [backend]);
 
   const toast = useCallback((msg: string, tone: 'info' | 'error' = 'info') => {
@@ -126,24 +136,25 @@ export function AppProvider({ backend, loaded: initial, onLogout, children }: { 
   const user = loaded.user;
   const computed = useMemo(() => rankClients(state, month, now), [state, month, now]);
 
-  const can = useCallback((a: Action) => canPerform(state, user, a).ok, [state, user]);
+  const can = useCallback((a: Action) => canPerform(stateRef.current, user, a).ok, [state, user]);
   const dispatch = useCallback(
     async (a: Action) => {
-      const chk = canPerform(state, user, a);
+      const chk = canPerform(stateRef.current, user, a);
       if (!chk.ok) {
         toast(chk.reason, 'error');
         return false;
       }
       try {
         const next = await backend.dispatch(a);
-        setLoaded((l) => ({ ...l, state: next }));
+        stateRef.current = next;
+        setLoadedState((l) => ({ ...l, state: next }));
         return true;
       } catch (e) {
         toast(e instanceof Error ? e.message : 'Something went wrong', 'error');
         return false;
       }
     },
-    [backend, state, user, toast],
+    [backend, user, toast],
   );
   const go = useCallback((r: string) => {
     if (typeof window !== 'undefined') window.location.hash = r;
@@ -154,7 +165,8 @@ export function AppProvider({ backend, loaded: initial, onLogout, children }: { 
       setResearching((r) => ({ ...r, [clientId]: 'Starting the research agent…' }));
       try {
         const next = await backend.runResearch(clientId, (step) => setResearching((r) => ({ ...r, [clientId]: step })));
-        setLoaded((l) => ({ ...l, state: next }));
+        stateRef.current = next;
+        setLoadedState((l) => ({ ...l, state: next }));
         toast('Research finished. The audit report is ready.');
       } catch (e) {
         toast(`Research failed: ${e instanceof Error ? e.message : 'error'}`, 'error');
