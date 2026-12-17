@@ -91,7 +91,7 @@ function Search() {
 }
 
 function UserMenu() {
-  const { user, logout, loaded, backend } = useApp();
+  const { user, logout, backend } = useApp();
   const [open, setOpen] = useState(false);
   return (
     <div className="relative">
@@ -106,12 +106,11 @@ function UserMenu() {
         <div className="absolute right-0 top-12 z-40 w-64 rounded-xl border border-line bg-raised shadow-lg p-3" onMouseLeave={() => setOpen(false)}>
           <div className="text-sm text-ink">{user.name}</div>
           <div className="text-xs text-ink2">{user.email || 'no email'} · {user.role}</div>
-          {loaded.mode === 'demo' && <div className="text-xs text-ink2 mt-1">Demo mode</div>}
           {backend.canLogout === false ? (
             <p className="text-xs text-ink2 mt-3">Signed in through your claude.ai account.</p>
           ) : (
             <button className="mt-3 w-full h-9 rounded-md border border-line text-sm text-blue hover:bg-bluebg" onClick={() => { setOpen(false); logout(); }}>
-              {loaded.mode === 'artifact-preview' ? 'Switch DEMO account' : 'Log out'}
+              Log out
             </button>
           )}
         </div>
@@ -121,7 +120,7 @@ function UserMenu() {
 }
 
 export function Shell({ children }: { children: React.ReactNode }) {
-  const { route, go, loaded, backend, toast, setLoaded, user, state } = useApp();
+  const { route, go, user, state } = useApp();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const NAV = ALL_NAV.filter((n) => n.id !== 'admin' || user.role === 'Admin' || user.role === 'Lead');
   const pending = user.role === 'Admin' ? state.users.filter((u) => u.status === 'pending').length : 0;
@@ -140,33 +139,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <UserMenu />
           </div>
         </div>
-        {(loaded.mode === 'demo' || loaded.mode === 'artifact-preview' || loaded.notice) && (
-          <div className="px-5 py-1.5 text-xs bg-surface border-t border-line text-ink2 flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span>
-              {loaded.mode === 'artifact-preview'
-                ? 'Preview with DEMO data. Changes stay on this screen until you save them to the shared workspace.'
-                : loaded.mode === 'demo'
-                  ? 'Demo mode: DEMO data. Changes reset when the server restarts.'
-                  : loaded.notice}
-            </span>
-            {loaded.mode === 'artifact-preview' && backend.saveShared && (
-              <button
-                className="text-blue font-medium"
-                onClick={async () => {
-                  try {
-                    setLoaded(await backend.saveShared!());
-                    toast('Saved. Your team now sees the same data.');
-                  } catch (e) {
-                    toast(e instanceof Error ? e.message : 'Could not save', 'error');
-                  }
-                }}
-              >
-                Save to shared workspace
-              </button>
-            )}
-            {loaded.mode !== 'artifact-preview' && loaded.notice && loaded.mode !== 'live' && <span>{loaded.notice}</span>}
-          </div>
-        )}
       </header>
       <div className="flex flex-1">
         <nav className="hidden md:flex flex-col w-60 shrink-0 py-3 pr-3 no-print" aria-label="Main">

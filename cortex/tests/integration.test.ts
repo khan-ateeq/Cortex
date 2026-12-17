@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined, set: () => {}, delete: () => {} }) }));
 
-import { runResearch, perform, extractMom, SYSTEM, snapshotMonth, loadState, DEMO_PASSWORD } from '../src/server/service';
+import { runResearch, perform, extractMom, SYSTEM, snapshotMonth, loadState, MASTER_ADMIN_ID } from '../src/server/service';
+import { env } from '../src/server/env';
 import { getStore } from '../src/server/store';
 import { hashPassword, makeToken, readToken, verifyPassword } from '../src/server/session';
 import { rankClients } from '../src/core/engine';
@@ -51,17 +52,20 @@ describe('integration: seed → research agent (mock) → audit report → ranki
     expect((buf as ArrayBuffer).byteLength).toBeGreaterThan(5000);
   });
 
-  it('DEMO accounts get the demo password; sessions are signed', async () => {
+  it('Master Admin account is provisioned; sessions are signed', async () => {
     const s = await loadState();
-    const admin = s.users.find((u) => u.id === 'us_admin')!;
-    expect(verifyPassword(DEMO_PASSWORD, admin.passwordHash)).toBe(true);
-    expect(verifyPassword('wrong', admin.passwordHash)).toBe(false);
+    const master = s.users.find((u) => u.id === MASTER_ADMIN_ID)!;
+    expect(master).toBeTruthy();
+    expect(master.role).toBe('Admin');
+    expect(master.status).toBe('approved');
+    expect(verifyPassword(env.masterAdminPassword, master.passwordHash)).toBe(true);
+    expect(verifyPassword('wrong', master.passwordHash)).toBe(false);
     const h = hashPassword('s3cret-pass');
     expect(verifyPassword('s3cret-pass', h)).toBe(true);
-    const t = makeToken('us_admin');
-    expect(readToken(t)).toBe('us_admin');
+    const t = makeToken(MASTER_ADMIN_ID);
+    expect(readToken(t)).toBe(MASTER_ADMIN_ID);
     expect(readToken(t.replace(/.$/, (c) => (c === 'A' ? 'B' : 'A')))).toBeNull();
-    expect(readToken(makeToken('us_admin', Date.now() - 8 * 86_400_000))).toBeNull();
+    expect(readToken(makeToken(MASTER_ADMIN_ID, Date.now() - 8 * 86_400_000))).toBeNull();
   });
 
   it('extracts MOM signals with the mock AI and keeps only verbatim quotes', async () => {

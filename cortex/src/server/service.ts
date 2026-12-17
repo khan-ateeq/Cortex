@@ -21,6 +21,7 @@ export class HttpError extends Error {
 
 export const SYSTEM: SessionUser = { id: 'system', name: 'system', email: '', role: 'Admin', amId: null };
 export const DEMO_PASSWORD = 'demo1234';
+export const MASTER_ADMIN_ID = 'us_master_admin';
 
 /* ---------- identity ---------- */
 
@@ -61,8 +62,38 @@ function serial<T>(f: () => Promise<T>): Promise<T> {
   return run;
 }
 
+let masterReady = false;
+/** Ensure the Master Admin account exists so all new signups require explicit approval. */
+async function ensureMasterAdmin() {
+  if (masterReady) return;
+  masterReady = true;
+  await serial(async () => {
+    const store = getStore();
+    const prev = await store.load();
+    const email = env.masterAdminEmail;
+    const existing = prev.users.find((u) => u.id === MASTER_ADMIN_ID || u.email.toLowerCase() === email);
+    if (existing && existing.role === 'Admin' && existing.status === 'approved' && existing.passwordHash && !existing.demo) return;
+    const now = new Date().toISOString();
+    const master: UserAccount = {
+      id: existing?.id ?? MASTER_ADMIN_ID,
+      email,
+      name: existing?.name || env.masterAdminName,
+      role: 'Admin',
+      status: 'approved',
+      amId: existing?.amId ?? null,
+      requestedAt: existing?.requestedAt ?? now,
+      decidedAt: existing?.decidedAt ?? now,
+      decidedBy: 'system',
+      passwordHash: hashPassword(env.masterAdminPassword),
+      demo: false,
+    };
+    const users = existing ? prev.users.map((u) => (u.id === existing.id ? master : u)) : [master, ...prev.users];
+    await store.commit(prev, { ...prev, users });
+  });
+}
+
 let demoReady = false;
-/** Give DEMO accounts the shared demo password once (only when DEMO_LOGINS is on). */
+/** Give DEMO accounts the shared demo password once (only when DEMO_LOGINS is explicitly enabled). */
 async function ensureDemoPasswords() {
   if (demoReady || !env.demoLogins) return;
   demoReady = true;
@@ -76,6 +107,7 @@ async function ensureDemoPasswords() {
 }
 
 export async function loadState() {
+  await ensureMasterAdmin();
   await ensureDemoPasswords();
   return getStore().load();
 }
@@ -116,13 +148,12 @@ export function setPasswordHash(userId: string, hash: string) {
 }
 
 export function loadedPayload(state: AppState, user: SessionUser) {
-  const store = getStore();
   return {
     state: filterStateFor(state, user),
     user,
-    mode: store.kind === 'memory' ? ('demo' as const) : ('live' as const),
+    mode: 'live' as const,
     research: researchMode(),
-    notice: store.kind === 'memory' ? `AI: ${getLLM().name}. Research: ${researchMode()}.` : undefined,
+    notice: undefined,
   };
 }
 

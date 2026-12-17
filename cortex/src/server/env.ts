@@ -12,8 +12,11 @@ export const env = {
   databaseUrl: process.env.DATABASE_URL,
   allowedDomain: process.env.ALLOWED_EMAIL_DOMAIN, // e.g. opositive.io: only these emails may sign up
   admins: (process.env.ROLE_ADMINS ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean), // approved as Admin on signup
+  masterAdminEmail: (process.env.MASTER_ADMIN_EMAIL ?? 'admin@cortex.zehen.ai').trim().toLowerCase(),
+  masterAdminPassword: process.env.MASTER_ADMIN_PASSWORD ?? 'Cortex@Admin2026',
+  masterAdminName: process.env.MASTER_ADMIN_NAME ?? 'Master Admin',
   seedDemo: process.env.SEED_DEMO !== 'false',
-  demoLogins: process.env.DEMO_LOGINS !== 'false', // DEMO accounts can log in with the shared demo password
+  demoLogins: process.env.DEMO_LOGINS === 'true', // Off by default; use Master Admin or approved accounts
   momWebhookSecret: process.env.MOM_WEBHOOK_SECRET,
   cronSecret: process.env.CRON_SECRET,
   llmProvider: (process.env.LLM_PROVIDER ?? 'gemini') as 'gemini' | 'claude',
